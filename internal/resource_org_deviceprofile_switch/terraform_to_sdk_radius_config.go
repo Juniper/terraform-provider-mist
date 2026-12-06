@@ -105,6 +105,9 @@ func radiusConfigTerraformToSdk(d RadiusConfigValue) *models.SwitchRadiusConfig 
 	if d.Network.ValueStringPointer() != nil {
 		data.Network = models.ToPointer(d.Network.ValueString())
 	}
+	if d.NoResolveRadiusHostname.ValueBoolPointer() != nil {
+		data.NoResolveRadiusHostname = d.NoResolveRadiusHostname.ValueBoolPointer()
+	}
 	if d.SourceIp.ValueStringPointer() != nil {
 		data.SourceIp = models.ToPointer(d.SourceIp.ValueString())
 	}

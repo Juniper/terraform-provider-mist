@@ -157,6 +157,25 @@
     }
   }
   
+  mnha_config = {
+    enabled = true
+    icl = {
+      back_to_back = true
+      encrypted    = true
+    }
+    node_macs = ["aabbccddee01", "aabbccddee02"]
+    redundancy_groups = {
+      "1" = {
+        primary_node = "node0"
+        probe_host   = "192.168.100.1"
+      }
+      "2" = {
+        primary_node = "node1"
+        probe_host   = "192.168.100.2"
+      }
+    }
+  }
+
   occupancy = {
     assets_enabled    = true
     clients_enabled   = true

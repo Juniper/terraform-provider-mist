@@ -22,6 +22,7 @@ type SiteSettingModel struct {
 	JuniperSrx                   *SiteSettingJuniperSrxValue                `hcl:"juniper_srx"`
 	Led                          *SiteSettingLedValue                       `hcl:"led"`
 	Marvis                       *SiteSettingMarvisValue                    `hcl:"marvis"`
+	MnhaConfig                   *SiteSettingMnhaConfigValue                `hcl:"mnha_config"`
 	MxedgeMgmt                   *SiteSettingMxedgeMgmtValue                `hcl:"mxedge_mgmt"`
 	Mxtunnel                     *SiteSettingMxtunnelValue                  `hcl:"mxtunnel"`
 	Occupancy                    *SiteSettingOccupancyValue                 `hcl:"occupancy"`
@@ -275,6 +276,23 @@ type SiteSettingAutoOperationsValue struct {
 	GatewayNonCompliant                    *bool `cty:"gateway_non_compliant" hcl:"gateway_non_compliant"`
 	SwitchMisconfiguredPort                *bool `cty:"switch_misconfigured_port" hcl:"switch_misconfigured_port"`
 	SwitchPortStuck                        *bool `cty:"switch_port_stuck" hcl:"switch_port_stuck"`
+}
+
+type SiteSettingMnhaConfigValue struct {
+	Enabled          *bool                                       `cty:"enabled" hcl:"enabled"`
+	Icl              *SiteSettingIclValue                        `cty:"icl" hcl:"icl"`
+	NodeMacs         []string                                    `cty:"node_macs" hcl:"node_macs"`
+	RedundancyGroups map[string]SiteSettingRedundancyGroupsValue `cty:"redundancy_groups" hcl:"redundancy_groups"`
+}
+
+type SiteSettingIclValue struct {
+	BackToBack *bool `cty:"back_to_back" hcl:"back_to_back"`
+	Encrypted  *bool `cty:"encrypted" hcl:"encrypted"`
+}
+
+type SiteSettingRedundancyGroupsValue struct {
+	PrimaryNode *string `cty:"primary_node" hcl:"primary_node"`
+	ProbeHost   *string `cty:"probe_host" hcl:"probe_host"`
 }
 
 type SiteSettingMxedgeMgmtValue struct {

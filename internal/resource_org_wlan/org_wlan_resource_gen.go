@@ -416,6 +416,11 @@ func OrgWlanResourceSchema(ctx context.Context) schema.Schema {
 							int64validator.Between(16, 32),
 						},
 					},
+					"disable_gtk_rekey": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Whether to disable GTK/GMK group rekey (for broadcast/multicast traffic). Only honored on AP firmware < 0.15",
+						MarkdownDescription: "Whether to disable GTK/GMK group rekey (for broadcast/multicast traffic). Only honored on AP firmware < 0.15",
+					},
 					"eap_reauth": schema.BoolAttribute{
 						Optional:            true,
 						Computed:            true,
@@ -1154,6 +1159,11 @@ func OrgWlanResourceSchema(ctx context.Context) schema.Schema {
 				Optional:            true,
 				Description:         "Enable AP-AP keycaching via multicast",
 				MarkdownDescription: "Enable AP-AP keycaching via multicast",
+			},
+			"enable_mlo": schema.BoolAttribute{
+				Optional:            true,
+				Description:         "Enable Multi-Link Operation (MLO)",
+				MarkdownDescription: "Enable Multi-Link Operation (MLO)",
 			},
 			"enable_wireless_bridging": schema.BoolAttribute{
 				Optional:            true,
@@ -2648,6 +2658,11 @@ func OrgWlanResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Identifier of the WLAN template associated with this WLAN",
 				MarkdownDescription: "Identifier of the WLAN template associated with this WLAN",
 			},
+			"timezone_ie": schema.BoolAttribute{
+				Optional:            true,
+				Description:         "Whether to include the Time Zone information element in beacons and probe responses",
+				MarkdownDescription: "Whether to include the Time Zone information element in beacons and probe responses",
+			},
 			"use_eapol_v1": schema.BoolAttribute{
 				Optional:            true,
 				Computed:            true,
@@ -2789,6 +2804,7 @@ type OrgWlanModel struct {
 	DynamicVlan                          DynamicVlanValue        `tfsdk:"dynamic_vlan"`
 	EnableFtm                            types.Bool              `tfsdk:"enable_ftm"`
 	EnableLocalKeycaching                types.Bool              `tfsdk:"enable_local_keycaching"`
+	EnableMlo                            types.Bool              `tfsdk:"enable_mlo"`
 	EnableWirelessBridging               types.Bool              `tfsdk:"enable_wireless_bridging"`
 	EnableWirelessBridgingDhcpTracking   types.Bool              `tfsdk:"enable_wireless_bridging_dhcp_tracking"`
 	Enabled                              types.Bool              `tfsdk:"enabled"`
@@ -2829,6 +2845,7 @@ type OrgWlanModel struct {
 	SleExcluded                          types.Bool              `tfsdk:"sle_excluded"`
 	Ssid                                 types.String            `tfsdk:"ssid"`
 	TemplateId                           types.String            `tfsdk:"template_id"`
+	TimezoneIe                           types.Bool              `tfsdk:"timezone_ie"`
 	UseEapolV1                           types.Bool              `tfsdk:"use_eapol_v1"`
 	VlanEnabled                          types.Bool              `tfsdk:"vlan_enabled"`
 	VlanId                               types.String            `tfsdk:"vlan_id"`
@@ -6060,6 +6077,24 @@ func (t AuthType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue)
 			fmt.Sprintf(`anticlog_threshold expected to be basetypes.Int64Value, was: %T`, anticlogThresholdAttribute))
 	}
 
+	disableGtkRekeyAttribute, ok := attributes["disable_gtk_rekey"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_gtk_rekey is missing from object`)
+
+		return nil, diags
+	}
+
+	disableGtkRekeyVal, ok := disableGtkRekeyAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_gtk_rekey expected to be basetypes.BoolValue, was: %T`, disableGtkRekeyAttribute))
+	}
+
 	eapReauthAttribute, ok := attributes["eap_reauth"]
 
 	if !ok {
@@ -6300,6 +6335,7 @@ func (t AuthType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue)
 
 	return AuthValue{
 		AnticlogThreshold:      anticlogThresholdVal,
+		DisableGtkRekey:        disableGtkRekeyVal,
 		EapReauth:              eapReauthVal,
 		EnableBeaconProtection: enableBeaconProtectionVal,
 		EnableGcmp256:          enableGcmp256Val,
@@ -6398,6 +6434,24 @@ func NewAuthValue(attributeTypes map[string]attr.Type, attributes map[string]att
 			fmt.Sprintf(`anticlog_threshold expected to be basetypes.Int64Value, was: %T`, anticlogThresholdAttribute))
 	}
 
+	disableGtkRekeyAttribute, ok := attributes["disable_gtk_rekey"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_gtk_rekey is missing from object`)
+
+		return NewAuthValueUnknown(), diags
+	}
+
+	disableGtkRekeyVal, ok := disableGtkRekeyAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_gtk_rekey expected to be basetypes.BoolValue, was: %T`, disableGtkRekeyAttribute))
+	}
+
 	eapReauthAttribute, ok := attributes["eap_reauth"]
 
 	if !ok {
@@ -6638,6 +6692,7 @@ func NewAuthValue(attributeTypes map[string]attr.Type, attributes map[string]att
 
 	return AuthValue{
 		AnticlogThreshold:      anticlogThresholdVal,
+		DisableGtkRekey:        disableGtkRekeyVal,
 		EapReauth:              eapReauthVal,
 		EnableBeaconProtection: enableBeaconProtectionVal,
 		EnableGcmp256:          enableGcmp256Val,
@@ -6724,6 +6779,7 @@ var _ basetypes.ObjectValuable = AuthValue{}
 
 type AuthValue struct {
 	AnticlogThreshold      basetypes.Int64Value  `tfsdk:"anticlog_threshold"`
+	DisableGtkRekey        basetypes.BoolValue   `tfsdk:"disable_gtk_rekey"`
 	EapReauth              basetypes.BoolValue   `tfsdk:"eap_reauth"`
 	EnableBeaconProtection basetypes.BoolValue   `tfsdk:"enable_beacon_protection"`
 	EnableGcmp256          basetypes.BoolValue   `tfsdk:"enable_gcmp256"`
@@ -6741,12 +6797,13 @@ type AuthValue struct {
 }
 
 func (v AuthValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 14)
+	attrTypes := make(map[string]tftypes.Type, 15)
 
 	var val tftypes.Value
 	var err error
 
 	attrTypes["anticlog_threshold"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["disable_gtk_rekey"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["eap_reauth"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["enable_beacon_protection"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["enable_gcmp256"] = basetypes.BoolType{}.TerraformType(ctx)
@@ -6769,7 +6826,7 @@ func (v AuthValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) 
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 14)
+		vals := make(map[string]tftypes.Value, 15)
 
 		val, err = v.AnticlogThreshold.ToTerraformValue(ctx)
 
@@ -6778,6 +6835,14 @@ func (v AuthValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) 
 		}
 
 		vals["anticlog_threshold"] = val
+
+		val, err = v.DisableGtkRekey.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["disable_gtk_rekey"] = val
 
 		val, err = v.EapReauth.ToTerraformValue(ctx)
 
@@ -6927,6 +6992,7 @@ func (v AuthValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 	if diags.HasError() {
 		return types.ObjectUnknown(map[string]attr.Type{
 			"anticlog_threshold":       basetypes.Int64Type{},
+			"disable_gtk_rekey":        basetypes.BoolType{},
 			"eap_reauth":               basetypes.BoolType{},
 			"enable_beacon_protection": basetypes.BoolType{},
 			"enable_gcmp256":           basetypes.BoolType{},
@@ -6962,6 +7028,7 @@ func (v AuthValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 	if diags.HasError() {
 		return types.ObjectUnknown(map[string]attr.Type{
 			"anticlog_threshold":       basetypes.Int64Type{},
+			"disable_gtk_rekey":        basetypes.BoolType{},
 			"eap_reauth":               basetypes.BoolType{},
 			"enable_beacon_protection": basetypes.BoolType{},
 			"enable_gcmp256":           basetypes.BoolType{},
@@ -6984,6 +7051,7 @@ func (v AuthValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 
 	attributeTypes := map[string]attr.Type{
 		"anticlog_threshold":       basetypes.Int64Type{},
+		"disable_gtk_rekey":        basetypes.BoolType{},
 		"eap_reauth":               basetypes.BoolType{},
 		"enable_beacon_protection": basetypes.BoolType{},
 		"enable_gcmp256":           basetypes.BoolType{},
@@ -7015,6 +7083,7 @@ func (v AuthValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 		attributeTypes,
 		map[string]attr.Value{
 			"anticlog_threshold":       v.AnticlogThreshold,
+			"disable_gtk_rekey":        v.DisableGtkRekey,
 			"eap_reauth":               v.EapReauth,
 			"enable_beacon_protection": v.EnableBeaconProtection,
 			"enable_gcmp256":           v.EnableGcmp256,
@@ -7049,6 +7118,10 @@ func (v AuthValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.AnticlogThreshold.Equal(other.AnticlogThreshold) {
+		return false
+	}
+
+	if !v.DisableGtkRekey.Equal(other.DisableGtkRekey) {
 		return false
 	}
 
@@ -7118,6 +7191,7 @@ func (v AuthValue) Type(ctx context.Context) attr.Type {
 func (v AuthValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
 		"anticlog_threshold":       basetypes.Int64Type{},
+		"disable_gtk_rekey":        basetypes.BoolType{},
 		"eap_reauth":               basetypes.BoolType{},
 		"enable_beacon_protection": basetypes.BoolType{},
 		"enable_gcmp256":           basetypes.BoolType{},

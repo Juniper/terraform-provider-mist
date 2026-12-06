@@ -29,6 +29,7 @@ func SdkToTerraform(ctx context.Context, data *models.SiteSetting) (SiteNetworkt
 	var extraRoutes = types.MapNull(ExtraRoutesValue{}.Type(ctx))
 	var extraRoutes6 = types.MapNull(ExtraRoutes6Value{}.Type(ctx))
 	var mistNac = NewMistNacValueNull()
+	var mnhaConfig = NewMnhaConfigValueNull()
 	var networks = types.MapNull(NetworksValue{}.Type(ctx))
 	var ntpServers = types.ListValueMust(types.StringType, []attr.Value{})
 	var ospfAreas = types.MapNull(OspfAreasValue{}.Type(ctx))
@@ -86,6 +87,9 @@ func SdkToTerraform(ctx context.Context, data *models.SiteSetting) (SiteNetworkt
 	if data.MistNac != nil {
 		mistNac = mistNacSdkToTerraform(ctx, &diags, data.MistNac)
 	}
+	if data.MnhaConfig != nil {
+		mnhaConfig = mnhaConfigSdkToTerraform(ctx, &diags, data.MnhaConfig)
+	}
 	if len(data.Networks) > 0 {
 		networks = NetworksSdkToTerraform(ctx, &diags, data.Networks)
 	}
@@ -137,6 +141,7 @@ func SdkToTerraform(ctx context.Context, data *models.SiteSetting) (SiteNetworkt
 	state.ExtraRoutes = extraRoutes
 	state.ExtraRoutes6 = extraRoutes6
 	state.MistNac = mistNac
+	state.MnhaConfig = mnhaConfig
 	state.NtpServers = ntpServers
 	state.Networks = networks
 	state.OspfAreas = ospfAreas

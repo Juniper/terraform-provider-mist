@@ -308,6 +308,12 @@ func TerraformToSdk(ctx context.Context, plan *SiteWlanModel) (*models.Wlan, dia
 		data.EnableLocalKeycaching = plan.EnableLocalKeycaching.ValueBoolPointer()
 	}
 
+	if plan.EnableMlo.IsNull() || plan.EnableMlo.IsUnknown() {
+		unset["-enable_mlo"] = ""
+	} else {
+		data.EnableMlo = plan.EnableMlo.ValueBoolPointer()
+	}
+
 	if plan.EnableWirelessBridging.IsNull() || plan.EnableWirelessBridging.IsUnknown() {
 		unset["-enable_wireless_bridging"] = ""
 	} else {
@@ -505,6 +511,12 @@ func TerraformToSdk(ctx context.Context, plan *SiteWlanModel) (*models.Wlan, dia
 		unset["-sle_excluded"] = ""
 	} else {
 		data.SleExcluded = plan.SleExcluded.ValueBoolPointer()
+	}
+
+	if plan.TimezoneIe.IsNull() || plan.TimezoneIe.IsUnknown() {
+		unset["-timezone_ie"] = ""
+	} else {
+		data.TimezoneIe = plan.TimezoneIe.ValueBoolPointer()
 	}
 
 	if plan.UseEapolV1.IsNull() || plan.UseEapolV1.IsUnknown() {

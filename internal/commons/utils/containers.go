@@ -59,6 +59,35 @@ func SwitchPortUsageReauthIntervalAsString(vlanId models.SwitchPortUsageReauthIn
 	return ContainerAsString(&vlanId)
 }
 
+// SwitchPortUsageReauthIntervalFromString sends an integer when the string is numeric,
+// and the raw string otherwise (e.g. a variable like "{{var}}").
+func SwitchPortUsageReauthIntervalFromString(s string) models.SwitchPortUsageReauthInterval {
+	if i, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
+		return models.SwitchPortUsageReauthIntervalContainer.FromNumber(i)
+	}
+	return models.SwitchPortUsageReauthIntervalContainer.FromString(s)
+}
+
+// SwitchNetworkMulticastDisablePimAsString converts the bool-or-string SDK value to a Terraform StringValue.
+func SwitchNetworkMulticastDisablePimAsString(v models.SwitchNetworkMulticastDisablePim) basetypes.StringValue {
+	if b, ok := v.AsBoolean(); ok && b != nil {
+		return types.StringValue(strconv.FormatBool(*b))
+	}
+	if s, ok := v.AsString(); ok && s != nil {
+		return types.StringValue(*s)
+	}
+	return types.StringNull()
+}
+
+// SwitchNetworkMulticastDisablePimFromString sends a boolean when the string is "true"/"false",
+// and the raw string otherwise (e.g. a variable like "{{var}}").
+func SwitchNetworkMulticastDisablePimFromString(s string) models.SwitchNetworkMulticastDisablePim {
+	if b, err := strconv.ParseBool(s); err == nil {
+		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(b)
+	}
+	return models.SwitchNetworkMulticastDisablePimContainer.FromString(s)
+}
+
 // SwitchPortUsageServerFailRetryIntervalAsInt64 converts the int-or-string SDK value to a Terraform Int64Value.
 // Non-numeric strings are returned as null.
 func SwitchPortUsageServerFailRetryIntervalAsInt64(interval models.SwitchPortUsageServerFailRetryInterval) basetypes.Int64Value {

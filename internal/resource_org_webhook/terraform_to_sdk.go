@@ -116,31 +116,7 @@ func TerraformToSdk(plan *OrgWebhookModel) (models.Webhook, diag.Diagnostics) {
 	}
 
 	if !plan.Rules.IsNull() && !plan.Rules.IsUnknown() {
-		var ruleList []models.WebhookRule
-		for _, v := range plan.Rules.Elements() {
-			var vInterface interface{} = v
-			rPlan := vInterface.(RulesValue)
-			r := models.WebhookRule{Topic: rPlan.Topic.ValueString()}
-			if rPlan.Action.ValueStringPointer() != nil {
-				r.Action = models.ToPointer(models.WebhookActionEnum(rPlan.Action.ValueString()))
-			}
-			if !rPlan.Matching.IsNull() && !rPlan.Matching.IsUnknown() {
-				m := make(map[string][]string)
-				for k, val := range rPlan.Matching.Elements() {
-					var valInterface interface{} = val
-					listVal := valInterface.(basetypes.ListValue)
-					var strs []string
-					for _, s := range listVal.Elements() {
-						var sInterface interface{} = s
-						strs = append(strs, sInterface.(basetypes.StringValue).ValueString())
-					}
-					m[k] = strs
-				}
-				r.Matching = m
-			}
-			ruleList = append(ruleList, r)
-		}
-		data.Rules = ruleList
+		data.Rules = mistutils.WebhookRulesTerraformToSdk(plan.Rules)
 	} else {
 		unset["-rules"] = ""
 	}

@@ -128,7 +128,7 @@ func LocalPortConfigTerraformToSdk(ctx context.Context, diags *diag.Diagnostics,
 			itemObj.PortNetwork = models.ToPointer(planObj.PortNetwork.ValueString())
 		}
 		if planObj.ReauthInterval.ValueStringPointer() != nil {
-			itemObj.ReauthInterval = models.ToPointer(models.SwitchPortUsageReauthIntervalContainer.FromString(planObj.ReauthInterval.ValueString()))
+			itemObj.ReauthInterval = models.ToPointer(mistutils.SwitchPortUsageReauthIntervalFromString(planObj.ReauthInterval.ValueString()))
 		}
 		if planObj.ServerFailNetwork.ValueStringPointer() != nil {
 			itemObj.ServerFailNetwork = models.NewOptional(models.ToPointer(planObj.ServerFailNetwork.ValueString()))

@@ -74,3 +74,18 @@
   }]
 
   src_ips = ["192.168.0.0/16"]
+
+␞
+  org_id = "{org_id}"
+  name   = "OAuth Client Token"
+  privileges = [{
+    role  = "admin"
+    scope = "org"
+  }]
+  oauth_enabled       = true
+  oauth_pkce_required = true
+  oauth_redirect_uris = [
+    "https://app.example.com/oauth/callback",
+    "https://portal.example.com/auth/redirect"
+  ]
+  oauth_ttl = 7200

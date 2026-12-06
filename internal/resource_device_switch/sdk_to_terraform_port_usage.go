@@ -121,7 +121,9 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		var guestNetwork basetypes.StringValue
 		var interIsolationNetwork basetypes.BoolValue
 		var interSwitchLink basetypes.BoolValue
+		var keepSessionForIdleClient basetypes.BoolValue
 		var macAuthOnly basetypes.BoolValue
+		var mcastRouterLink basetypes.BoolValue
 		var macAuthPreferred basetypes.BoolValue
 		var macAuthProtocol basetypes.StringValue
 		var macLimit basetypes.StringValue
@@ -202,6 +204,9 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		if d.InterSwitchLink != nil {
 			interSwitchLink = types.BoolValue(*d.InterSwitchLink)
 		}
+		if d.KeepSessionForIdleClient != nil {
+			keepSessionForIdleClient = types.BoolValue(*d.KeepSessionForIdleClient)
+		}
 		if d.MacAuthOnly != nil {
 			macAuthOnly = types.BoolValue(*d.MacAuthOnly)
 		}
@@ -213,6 +218,9 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		}
 		if d.MacLimit != nil {
 			macLimit = mistutils.SwitchPortUsageMacLimitAsString(d.MacLimit)
+		}
+		if d.McastRouterLink != nil {
+			mcastRouterLink = types.BoolValue(*d.McastRouterLink)
 		}
 		if d.Mode != nil {
 			mode = types.StringValue(string(*d.Mode))
@@ -308,10 +316,12 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 			"guest_network":                                   guestNetwork,
 			"inter_isolation_network_link":                    interIsolationNetwork,
 			"inter_switch_link":                               interSwitchLink,
+			"keep_session_for_idle_client":                    keepSessionForIdleClient,
 			"mac_auth_only":                                   macAuthOnly,
 			"mac_auth_preferred":                              macAuthPreferred,
 			"mac_auth_protocol":                               macAuthProtocol,
 			"mac_limit":                                       macLimit,
+			"mcast_router_link":                               mcastRouterLink,
 			"mode":                                            mode,
 			"mtu":                                             mtu,
 			"networks":                                        networks,

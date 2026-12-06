@@ -9,6 +9,21 @@
 
   mnha_config = {
     enabled = true
+    icl = {
+      back_to_back = true
+      encrypted    = true
+    }
+    node_macs = ["aabbccddee01", "aabbccddee02"]
+    redundancy_groups = {
+      "1" = {
+        primary_node = "node0"
+        probe_host   = "192.168.1.254"
+      }
+      "2" = {
+        primary_node = "node1"
+        probe_host   = "192.168.1.253"
+      }
+    }
   }
 
   additional_config_cmds = [
@@ -350,6 +365,7 @@
         gateway6 = "2001:db8:1::1"
         ip = "192.168.1.1"
         ip6 = "2001:db8:1::1"
+        mnha_vip = "192.168.1.2"
         netmask = "255.255.255.0"
         netmask6 = "64"
         network = "corporate-lan"
@@ -388,6 +404,9 @@
           }
         }
       }
+    }
+    "ge-0/0/2" = {
+      usage = "ha_link"
     }
     "ge-0/0/0" = {
       usage = "wan"
@@ -431,10 +450,21 @@
       path_preference = "wan_preference"
       services = ["web-browsing", "ssl"]
       skyatp = {
-        dns_dga_detection = "standard"
-        dns_tunnel_detection = "strict"
-        http_inspection = "standard"
-        iot_device_policy = "enabled"
+        dns_dga_detection = {
+          enabled = true
+          profile = "standard"
+        }
+        dns_tunnel_detection = {
+          enabled = true
+          profile = "strict"
+        }
+        http_inspection = {
+          enabled = true
+          profile = "standard"
+        }
+        iot_device_policy = {
+          enabled = true
+        }
       }
       syslog = {
         enabled = true

@@ -51,6 +51,12 @@ func TerraformToSdk(ctx context.Context, plan *OrgGatewaytemplateModel) (*models
 		data.DnsSuffix = mistutils.ListOfStringTerraformToSdk(plan.DnsSuffix)
 	}
 
+	if plan.EnableZoneBasedPolicies.IsNull() || plan.EnableZoneBasedPolicies.IsUnknown() {
+		unset["-enable_zone_based_policies"] = ""
+	} else {
+		data.EnableZoneBasedPolicies = plan.EnableZoneBasedPolicies.ValueBoolPointer()
+	}
+
 	if plan.ExtraRoutes.IsNull() || plan.ExtraRoutes.IsUnknown() {
 		unset["-extra_routes"] = ""
 	} else {
@@ -85,7 +91,7 @@ func TerraformToSdk(ctx context.Context, plan *OrgGatewaytemplateModel) (*models
 	if plan.MnhaConfig.IsNull() || plan.MnhaConfig.IsUnknown() {
 		unset["-mnha_config"] = ""
 	} else {
-		data.MnhaConfig = mnhaConfigTerraformToSdk(plan.MnhaConfig)
+		data.MnhaConfig = mnhaConfigTerraformToSdk(ctx, &diags, plan.MnhaConfig)
 	}
 
 	if plan.Networks.IsNull() || plan.Networks.IsUnknown() {
@@ -140,6 +146,12 @@ func TerraformToSdk(ctx context.Context, plan *OrgGatewaytemplateModel) (*models
 		unset["-service_policies"] = ""
 	} else {
 		data.ServicePolicies = servicePoliciesTerraformToSdk(ctx, &diags, plan.ServicePolicies)
+	}
+
+	if plan.SnmpConfig.IsNull() || plan.SnmpConfig.IsUnknown() {
+		unset["-snmp_config"] = ""
+	} else {
+		data.SnmpConfig = snmpConfigTerraformToSdk(ctx, &diags, plan.SnmpConfig)
 	}
 
 	if plan.SsrAdditionalConfigCmds.IsNull() || plan.SsrAdditionalConfigCmds.IsUnknown() {

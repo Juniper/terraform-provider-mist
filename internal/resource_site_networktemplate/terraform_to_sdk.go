@@ -90,6 +90,12 @@ func TerraformToSdk(ctx context.Context, plan *SiteNetworktemplateModel) (*model
 		data.MistNac = mistNacTerraformToSdk(plan.MistNac)
 	}
 
+	if !plan.MnhaConfig.IsNull() && !plan.MnhaConfig.IsUnknown() {
+		data.MnhaConfig = mnhaConfigTerraformToSdk(ctx, &diags, plan.MnhaConfig)
+	} else {
+		unset["-mnha_config"] = ""
+	}
+
 	if plan.Networks.IsNull() || plan.Networks.IsUnknown() {
 		unset["-networks"] = ""
 	} else {

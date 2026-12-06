@@ -26,6 +26,12 @@ import (
 func SiteWxtagResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"gbp_tags": schema.ListAttribute{
+				ElementType:         types.Int64Type,
+				Optional:            true,
+				Description:         "If `type`==`gbp_resource`, list of GBP tag numbers (1-65535) of the peer to match; empty/omitted matches any local peer",
+				MarkdownDescription: "If `type`==`gbp_resource`, list of GBP tag numbers (1-65535) of the peer to match; empty/omitted matches any local peer",
+			},
 			"id": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Unique identifier for this WxLAN tag",
@@ -44,8 +50,8 @@ func SiteWxtagResourceSchema(ctx context.Context) schema.Schema {
 			},
 			"match": schema.StringAttribute{
 				Optional:            true,
-				Description:         "Required if `type`==`match`; attribute compared against `values`. enum: `ap_id`, `app`, `asset_mac`, `client_mac`, `hostname`, `ip_range_subnet`, `port`, `psk_name`, `psk_role`, `radius_attr`, `radius_class`, `radius_group`, `radius_username`, `sdkclient_uuid`, `wlan_id`.",
-				MarkdownDescription: "Required if `type`==`match`; attribute compared against `values`. enum: `ap_id`, `app`, `asset_mac`, `client_mac`, `hostname`, `ip_range_subnet`, `port`, `psk_name`, `psk_role`, `radius_attr`, `radius_class`, `radius_group`, `radius_username`, `sdkclient_uuid`, `wlan_id`.",
+				Description:         "Required if `type`==`match`; attribute compared against `values`. enum: `ap_id`, `app`, `asset_mac`, `client_mac`, `gbp_tag`, `hostname`, `ip_range_subnet`, `port`, `psk_name`, `psk_role`, `radius_attr`, `radius_class`, `radius_group`, `radius_username`, `sdkclient_uuid`, `wlan_id`.",
+				MarkdownDescription: "Required if `type`==`match`; attribute compared against `values`. enum: `ap_id`, `app`, `asset_mac`, `client_mac`, `gbp_tag`, `hostname`, `ip_range_subnet`, `port`, `psk_name`, `psk_role`, `radius_attr`, `radius_class`, `radius_group`, `radius_username`, `sdkclient_uuid`, `wlan_id`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf(
 						"ap_id",
@@ -147,20 +153,21 @@ func SiteWxtagResourceSchema(ctx context.Context) schema.Schema {
 					},
 				},
 				Optional:            true,
-				Description:         "Traffic match specifications used when `type`==`spec`",
-				MarkdownDescription: "Traffic match specifications used when `type`==`spec`",
+				Description:         "Traffic match specifications used when `type`==`spec` or `type`==`gbp_resource`",
+				MarkdownDescription: "Traffic match specifications used when `type`==`spec` or `type`==`gbp_resource`",
 				Validators: []validator.List{
 					mistvalidator.RequiredWhenValueIs(path.MatchRelative().AtParent().AtName("type"), types.StringValue("spec")),
 				},
 			},
 			"type": schema.StringAttribute{
 				Required:            true,
-				Description:         "Kind of WxLAN tag and how it is populated. enum: `client`, `match`, `resource`, `spec`, `subnet`, `vlan`.",
-				MarkdownDescription: "Kind of WxLAN tag and how it is populated. enum: `client`, `match`, `resource`, `spec`, `subnet`, `vlan`.",
+				Description:         "Kind of WxLAN tag and how it is populated. enum: `client`, `gbp_resource`, `match`, `resource`, `spec`, `subnet`, `vlan`.",
+				MarkdownDescription: "Kind of WxLAN tag and how it is populated. enum: `client`, `gbp_resource`, `match`, `resource`, `spec`, `subnet`, `vlan`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf(
 						"",
 						"client",
+						"gbp_resource",
 						"match",
 						"resource",
 						"spec",
@@ -191,16 +198,17 @@ func SiteWxtagResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type SiteWxtagModel struct {
-	Id     types.String `tfsdk:"id"`
-	Mac    types.String `tfsdk:"mac"`
-	Match  types.String `tfsdk:"match"`
-	Name   types.String `tfsdk:"name"`
-	Op     types.String `tfsdk:"op"`
-	SiteId types.String `tfsdk:"site_id"`
-	Specs  types.List   `tfsdk:"specs"`
-	Type   types.String `tfsdk:"type"`
-	Values types.List   `tfsdk:"values"`
-	VlanId types.String `tfsdk:"vlan_id"`
+	GbpTags types.List   `tfsdk:"gbp_tags"`
+	Id      types.String `tfsdk:"id"`
+	Mac     types.String `tfsdk:"mac"`
+	Match   types.String `tfsdk:"match"`
+	Name    types.String `tfsdk:"name"`
+	Op      types.String `tfsdk:"op"`
+	SiteId  types.String `tfsdk:"site_id"`
+	Specs   types.List   `tfsdk:"specs"`
+	Type    types.String `tfsdk:"type"`
+	Values  types.List   `tfsdk:"values"`
+	VlanId  types.String `tfsdk:"vlan_id"`
 }
 
 var _ basetypes.ObjectTypable = SpecsType{}

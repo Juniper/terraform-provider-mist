@@ -14,6 +14,7 @@ import (
 func aeroscoutSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.ApAeroscout) AeroscoutValue {
 	var enabled basetypes.BoolValue
 	var host basetypes.StringValue
+	var locateBle basetypes.BoolValue
 	var locateConnected basetypes.BoolValue
 	var port basetypes.Int64Value
 
@@ -22,6 +23,9 @@ func aeroscoutSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *mo
 	}
 	if d.Host.Value() != nil {
 		host = types.StringValue(*d.Host.Value())
+	}
+	if d.LocateBle != nil {
+		locateBle = types.BoolValue(*d.LocateBle)
 	}
 	if d.LocateConnected != nil {
 		locateConnected = types.BoolValue(*d.LocateConnected)
@@ -33,6 +37,7 @@ func aeroscoutSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *mo
 	dataMapValue := map[string]attr.Value{
 		"enabled":          enabled,
 		"host":             host,
+		"locate_ble":       locateBle,
 		"locate_connected": locateConnected,
 		"port":             port,
 	}

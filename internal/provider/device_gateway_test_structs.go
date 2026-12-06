@@ -124,7 +124,20 @@ type DeviceGatewayExtraRoutes6Value struct {
 }
 
 type DeviceGatewayMnhaConfigValue struct {
-	Enabled *bool `cty:"enabled" hcl:"enabled"`
+	Enabled          *bool                                         `cty:"enabled" hcl:"enabled"`
+	Icl              *DeviceGatewayIclValue                        `cty:"icl" hcl:"icl"`
+	NodeMacs         []string                                      `cty:"node_macs" hcl:"node_macs"`
+	RedundancyGroups map[string]DeviceGatewayRedundancyGroupsValue `cty:"redundancy_groups" hcl:"redundancy_groups"`
+}
+
+type DeviceGatewayIclValue struct {
+	BackToBack *bool `cty:"back_to_back" hcl:"back_to_back"`
+	Encrypted  *bool `cty:"encrypted" hcl:"encrypted"`
+}
+
+type DeviceGatewayRedundancyGroupsValue struct {
+	PrimaryNode *string `cty:"primary_node" hcl:"primary_node"`
+	ProbeHost   *string `cty:"probe_host" hcl:"probe_host"`
 }
 
 type DeviceGatewayGatewayMgmtValue struct {
@@ -187,7 +200,6 @@ type DeviceGatewayCustomValue struct {
 
 type DeviceGatewayIdpProfilesValue struct {
 	BaseProfile *string                        `cty:"base_profile" hcl:"base_profile"`
-	Id          *string                        `cty:"id" hcl:"id"`
 	Name        *string                        `cty:"name" hcl:"name"`
 	OrgId       *string                        `cty:"org_id" hcl:"org_id"`
 	Overwrites  []DeviceGatewayOverwritesValue `cty:"overwrites" hcl:"overwrites"`
@@ -399,6 +411,7 @@ type DeviceGatewayPortIpConfigValue struct {
 	Gateway6         *string  `cty:"gateway6" hcl:"gateway6"`
 	Ip               *string  `cty:"ip" hcl:"ip"`
 	Ip6              *string  `cty:"ip6" hcl:"ip6"`
+	MnhaVip          *string  `cty:"mnha_vip" hcl:"mnha_vip"`
 	Netmask          *string  `cty:"netmask" hcl:"netmask"`
 	Netmask6         *string  `cty:"netmask6" hcl:"netmask6"`
 	Network          *string  `cty:"network" hcl:"network"`

@@ -22,6 +22,7 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	var dnsOverride basetypes.BoolValue
 	var dnsServers = types.ListNull(types.StringType)
 	var dnsSuffix = types.ListNull(types.StringType)
+	var enableZoneBasedPolicies basetypes.BoolValue
 	var extraRoutes = types.MapNull(ExtraRoutesValue{}.Type(ctx))
 	var extraRoutes6 = types.MapNull(ExtraRoutes6Value{}.Type(ctx))
 	var gatewayMgmt = NewGatewayMgmtValueNull()
@@ -40,6 +41,7 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	var routerId types.String
 	var routingPolicies = types.MapNull(RoutingPoliciesValue{}.Type(ctx))
 	var servicePolicies = types.ListNull(ServicePoliciesValue{}.Type(ctx))
+	var snmpConfig = NewSnmpConfigValueNull()
 	var ssrAdditionalConfigCmds = types.ListNull(types.StringType)
 	var tunnelConfigs = types.MapNull(TunnelConfigsValue{}.Type(ctx))
 	var tunnelProviderOptions = NewTunnelProviderOptionsValueNull()
@@ -65,6 +67,9 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	}
 	if data.DnsSuffix != nil {
 		dnsSuffix = mistutils.ListOfStringSdkToTerraform(data.DnsSuffix)
+	}
+	if data.EnableZoneBasedPolicies != nil {
+		enableZoneBasedPolicies = types.BoolValue(*data.EnableZoneBasedPolicies)
 	}
 	if len(data.ExtraRoutes) > 0 {
 		extraRoutes = extraRoutesSdkToTerraform(ctx, &diags, data.ExtraRoutes)
@@ -117,6 +122,9 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	if data.ServicePolicies != nil {
 		servicePolicies = servicePoliciesSdkToTerraform(ctx, &diags, data.ServicePolicies)
 	}
+	if data.SnmpConfig != nil {
+		snmpConfig = snmpConfigSdkToTerraform(ctx, &diags, data.SnmpConfig)
+	}
 	if data.SsrAdditionalConfigCmds != nil {
 		ssrAdditionalConfigCmds = mistutils.ListOfStringSdkToTerraform(data.SsrAdditionalConfigCmds)
 	}
@@ -147,6 +155,7 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	state.DnsOverride = dnsOverride
 	state.DnsServers = dnsServers
 	state.DnsSuffix = dnsSuffix
+	state.EnableZoneBasedPolicies = enableZoneBasedPolicies
 	state.ExtraRoutes = extraRoutes
 	state.ExtraRoutes6 = extraRoutes6
 	state.GatewayMgmt = gatewayMgmt
@@ -165,6 +174,7 @@ func SdkToTerraform(ctx context.Context, data *models.GatewayTemplate) (OrgGatew
 	state.RouterId = routerId
 	state.RoutingPolicies = routingPolicies
 	state.ServicePolicies = servicePolicies
+	state.SnmpConfig = snmpConfig
 	state.SsrAdditionalConfigCmds = ssrAdditionalConfigCmds
 	state.TunnelConfigs = tunnelConfigs
 	state.TunnelProviderOptions = tunnelProviderOptions

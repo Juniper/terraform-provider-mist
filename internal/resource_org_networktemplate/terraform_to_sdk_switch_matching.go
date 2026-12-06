@@ -151,6 +151,9 @@ func switchMatchingRulesTerraformToSdk(ctx context.Context, diags *diag.Diagnost
 		if !planObj.DefaultPortUsage.IsNull() && !planObj.DefaultPortUsage.IsUnknown() {
 			itemObj.DefaultPortUsage = models.ToPointer(planObj.DefaultPortUsage.ValueString())
 		}
+		if planObj.AoscxInternalVlanRange.ValueStringPointer() != nil {
+			itemObj.AoscxInternalVlanRange = planObj.AoscxInternalVlanRange.ValueStringPointer()
+		}
 		if planObj.Name.ValueStringPointer() != nil {
 			itemObj.Name = models.ToPointer(planObj.Name.ValueString())
 		}

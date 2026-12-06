@@ -16,6 +16,18 @@ func TerraformToSdk(plan *OrgApitokenModel) (*models.OrgApitoken, diag.Diagnosti
 	data := models.OrgApitoken{}
 
 	data.Name = plan.Name.ValueString()
+	if !plan.OauthEnabled.IsNull() && !plan.OauthEnabled.IsUnknown() {
+		data.OauthEnabled = plan.OauthEnabled.ValueBoolPointer()
+	}
+	if !plan.OauthPkceRequired.IsNull() && !plan.OauthPkceRequired.IsUnknown() {
+		data.OauthPkceRequired = plan.OauthPkceRequired.ValueBoolPointer()
+	}
+	if !plan.OauthRedirectUris.IsNull() && !plan.OauthRedirectUris.IsUnknown() {
+		data.OauthRedirectUris = mistutils.ListOfStringTerraformToSdk(plan.OauthRedirectUris)
+	}
+	if !plan.OauthTtl.IsNull() && !plan.OauthTtl.IsUnknown() {
+		data.OauthTtl = models.ToPointer(int(plan.OauthTtl.ValueInt64()))
+	}
 	data.Privileges = privilegesTerraformToSdk(&diags, plan.Privileges)
 	data.SrcIps = mistutils.ListOfStringTerraformToSdk(plan.SrcIps)
 

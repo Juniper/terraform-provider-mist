@@ -60,6 +60,14 @@ func routingPolicyTermMatchingTerraformToSdk(ctx context.Context, d basetypes.Ob
 			}
 			data.Protocol = items
 		}
+		if !plan.Tag.IsNull() && !plan.Tag.IsUnknown() {
+			var items []int
+			for _, item := range plan.Tag.Elements() {
+				i := item.(basetypes.Int64Value)
+				items = append(items, int(i.ValueInt64()))
+			}
+			data.Tag = items
+		}
 		return &data
 	}
 }

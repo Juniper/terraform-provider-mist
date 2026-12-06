@@ -129,6 +129,7 @@ func radiusConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 	var coaPort basetypes.StringValue
 	var fastDot1xTimers basetypes.BoolValue
 	var network basetypes.StringValue
+	var noResolveRadiusHostname basetypes.BoolValue
 	var sourceIp basetypes.StringValue
 
 	if d != nil && d.AcctImmediateUpdate != nil {
@@ -164,23 +165,27 @@ func radiusConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 	if d != nil && d.Network != nil {
 		network = types.StringValue(*d.Network)
 	}
+	if d != nil && d.NoResolveRadiusHostname != nil {
+		noResolveRadiusHostname = types.BoolValue(*d.NoResolveRadiusHostname)
+	}
 	if d != nil && d.SourceIp != nil {
 		sourceIp = types.StringValue(*d.SourceIp)
 	}
 
 	dataMapValue := map[string]attr.Value{
-		"acct_immediate_update": acctImmediateUpdate,
-		"acct_interim_interval": acctInterimInterval,
-		"acct_servers":          acctServers,
-		"auth_servers":          authServers,
-		"auth_servers_retries":  authServersRetries,
-		"auth_servers_timeout":  authServersTimeout,
-		"auth_server_selection": authServerSelection,
-		"coa_enabled":           coaEnabled,
-		"coa_port":              coaPort,
-		"fast_dot1x_timers":     fastDot1xTimers,
-		"network":               network,
-		"source_ip":             sourceIp,
+		"acct_immediate_update":      acctImmediateUpdate,
+		"acct_interim_interval":      acctInterimInterval,
+		"acct_servers":               acctServers,
+		"auth_servers":               authServers,
+		"auth_servers_retries":       authServersRetries,
+		"auth_servers_timeout":       authServersTimeout,
+		"auth_server_selection":      authServerSelection,
+		"coa_enabled":                coaEnabled,
+		"coa_port":                   coaPort,
+		"fast_dot1x_timers":          fastDot1xTimers,
+		"network":                    network,
+		"no_resolve_radius_hostname": noResolveRadiusHostname,
+		"source_ip":                  sourceIp,
 	}
 	data, e := NewRadiusConfigValue(RadiusConfigValue{}.AttributeTypes(ctx), dataMapValue)
 	diags.Append(e...)

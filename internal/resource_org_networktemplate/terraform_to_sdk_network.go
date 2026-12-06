@@ -37,6 +37,17 @@ func NetworksTerraformToSdk(d basetypes.MapValue) map[string]models.SwitchNetwor
 		if !netPlan.Multicast.IsNull() && !netPlan.Multicast.IsUnknown() {
 			attrs := netPlan.Multicast.Attributes()
 			mc := models.SwitchNetworkMulticast{}
+			if v, ok := attrs["disable_pim"].(basetypes.StringValue); ok && !v.IsNull() && !v.IsUnknown() {
+				// "true"/"false" are sent as booleans, anything else (e.g. a variable) as a string
+				switch v.ValueString() {
+				case "true":
+					mc.DisablePim = models.ToPointer(models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(true))
+				case "false":
+					mc.DisablePim = models.ToPointer(models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(false))
+				default:
+					mc.DisablePim = models.ToPointer(models.SwitchNetworkMulticastDisablePimContainer.FromString(v.ValueString()))
+				}
+			}
 			if v, ok := attrs["enabled"].(basetypes.BoolValue); ok && !v.IsNull() && !v.IsUnknown() {
 				mc.Enabled = v.ValueBoolPointer()
 			}

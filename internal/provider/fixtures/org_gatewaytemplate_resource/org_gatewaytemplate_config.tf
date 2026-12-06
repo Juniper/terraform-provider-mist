@@ -4,6 +4,21 @@
 
   mnha_config = {
     enabled = true
+    icl = {
+      back_to_back = true
+      encrypted    = true
+    }
+    node_macs = ["aabbccddee01", "aabbccddee02"]
+    redundancy_groups = {
+      "1" = {
+        primary_node = "node0"
+        probe_host   = "203.0.113.2"
+      }
+      "2" = {
+        primary_node = "node1"
+        probe_host   = "203.0.113.4"
+      }
+    }
   }
 
   additional_config_cmds = [
@@ -107,6 +122,8 @@
     "test.com",
     "example.org"
   ]
+
+  enable_zone_based_policies = true
 
   extra_routes = {
     "10.0.0.0/8" = {
@@ -366,6 +383,7 @@
         gateway         = "203.0.113.2"
         gateway6        = "2001:db8::1"
         ip6             = "2001:db8::2"
+        mnha_vip        = "203.0.113.3"
         netmask6        = "/64"
         network         = "wan"
         type6           = "static"
@@ -413,6 +431,9 @@
           }
         }
       }
+    }
+    "ge-0/0/5" = {
+      usage = "ha_link"
     }
     "ge-0/0/1" = {
       usage     = "lan"
@@ -527,6 +548,129 @@
       }
     }
   ]
+
+  snmp_config = {
+    enabled        = true
+    name           = "test-gateway"
+    description    = "Test gateway template"
+    location       = "Data Center 1"
+    contact        = "admin@example.com"
+    engine_id      = "0x80001234"
+    engine_id_type = "use_mac_address"
+    network        = "lan"
+    client_list = [
+      {
+        client_list_name = "readonly_clients"
+        clients          = ["192.168.1.0/24", "10.0.0.0/8"]
+      }
+    ]
+    trap_groups = [
+      {
+        group_name = "critical_traps"
+        version    = "v2"
+        targets    = ["192.168.1.100", "192.168.1.101"]
+        categories = ["chassis", "routing"]
+      }
+    ]
+    v2c_config = [
+      {
+        community_name   = "public"
+        authorization    = "read-only"
+        client_list_name = "readonly_clients"
+        view             = "all"
+      }
+    ]
+    v3_config = {
+      notify = [
+        {
+          name = "trap_notify"
+          tag  = "trap_targets"
+          type = "trap"
+        }
+      ]
+      notify_filter = [
+        {
+          profile_name = "filter1"
+          categories   = ["chassis", "routing"]
+          contents = [
+            {
+              oid     = "1.3.6.1.2.1.1"
+              include = true
+            }
+          ]
+        }
+      ]
+      target_address = [
+        {
+          address             = "192.168.1.100"
+          address_mask        = "255.255.255.255"
+          target_address_name = "trap_target1"
+          port                = "162"
+          tag_list            = "trap_targets"
+          target_parameters   = "trap_params"
+        }
+      ]
+      target_parameters = [
+        {
+          message_processing_model = "v3"
+          name                     = "trap_params"
+          notify_filter            = "filter1"
+          security_level           = "privacy"
+          security_model           = "usm"
+          security_name            = "admin"
+        }
+      ]
+      usm = [
+        {
+          engine_type      = "local_engine"
+          remote_engine_id = "0x80001234567890"
+          users = [
+            {
+              name                    = "admin"
+              authentication_type     = "authentication-sha256"
+              authentication_password = "auth_pass123"
+              encryption_type         = "privacy-aes128"
+              encryption_password     = "priv_pass123"
+            }
+          ]
+        }
+      ]
+      vacm = {
+        access = [
+          {
+            group_name = "admin_group"
+            prefix_list = [
+              {
+                context_prefix = "default"
+                notify_view    = "all"
+                read_view      = "all"
+                security_level = "privacy"
+                security_model = "usm"
+                type           = "context_prefix"
+                write_view     = "all"
+              }
+            ]
+          }
+        ]
+        security_to_group = {
+          security_model = "usm"
+          content = [
+            {
+              group         = "admin_group"
+              security_name = "admin"
+            }
+          ]
+        }
+      }
+    }
+    views = [
+      {
+        view_name = "all"
+        oid       = "1"
+        include   = true
+      }
+    ]
+  }
 
   tunnel_configs = {
     "test-tunnel" = {

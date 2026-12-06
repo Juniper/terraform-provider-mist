@@ -32,6 +32,7 @@ type OrgDeviceprofileApModel struct {
 type OrgDeviceprofileApAeroscoutValue struct {
 	Enabled         *bool   `cty:"enabled" hcl:"enabled"`
 	Host            *string `cty:"host" hcl:"host"`
+	LocateBle       *bool   `cty:"locate_ble" hcl:"locate_ble"`
 	LocateConnected *bool   `cty:"locate_connected" hcl:"locate_connected"`
 	Port            *int64  `cty:"port" hcl:"port"`
 }
@@ -323,9 +324,13 @@ type OrgDeviceprofileApUwbConfigValue struct {
 }
 
 type OrgDeviceprofileApZigbeeConfigValue struct {
-	AllowJoin     *string `cty:"allow_join" hcl:"allow_join"`
-	Channel       *int64  `cty:"channel" hcl:"channel"`
-	Enabled       *bool   `cty:"enabled" hcl:"enabled"`
-	ExtendedPanId *string `cty:"extended_pan_id" hcl:"extended_pan_id"`
-	PanId         *string `cty:"pan_id" hcl:"pan_id"`
+	AllowJoin        *string `cty:"allow_join" hcl:"allow_join"`
+	Channel          *int64  `cty:"channel" hcl:"channel"`
+	Enabled          *bool   `cty:"enabled" hcl:"enabled"`
+	ExtendedPanId    *string `cty:"extended_pan_id" hcl:"extended_pan_id"`
+	PanId            *string `cty:"pan_id" hcl:"pan_id"`
+	Power            *int64  `cty:"power" hcl:"power"`
+	PowerMode        *string `cty:"power_mode" hcl:"power_mode"`
+	ZigbeeConfigType *string `cty:"type" hcl:"type"`
+	VostioNetworkId  *string `cty:"vostio_network_id" hcl:"vostio_network_id"`
 }

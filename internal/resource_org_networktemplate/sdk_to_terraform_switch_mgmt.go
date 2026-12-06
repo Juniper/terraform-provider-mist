@@ -329,6 +329,7 @@ func switchMgmtSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *m
 	var configRevertTimer basetypes.Int64Value
 	var dhcpOptionFqdn basetypes.BoolValue
 	var disableOobDownAlarm basetypes.BoolValue
+	var enableHwResourceMonitor basetypes.BoolValue
 	var fipsEnabled basetypes.BoolValue
 	var localAccounts = types.MapNull(LocalAccountsValue{}.Type(ctx))
 	var mxedgeProxyHost basetypes.StringValue
@@ -358,6 +359,9 @@ func switchMgmtSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *m
 		}
 		if d.DisableOobDownAlarm != nil {
 			disableOobDownAlarm = types.BoolValue(*d.DisableOobDownAlarm)
+		}
+		if d.EnableHwResourceMonitor != nil {
+			enableHwResourceMonitor = types.BoolValue(*d.EnableHwResourceMonitor)
 		}
 		if d.FipsEnabled != nil {
 			fipsEnabled = types.BoolValue(*d.FipsEnabled)
@@ -392,22 +396,23 @@ func switchMgmtSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *m
 	}
 
 	dataMapValue := map[string]attr.Value{
-		"ap_affinity_threshold":   apAffinityThreshold,
-		"cli_banner":              cliBanner,
-		"cli_idle_timeout":        cliIdleTimeout,
-		"config_revert_timer":     configRevertTimer,
-		"dhcp_option_fqdn":        dhcpOptionFqdn,
-		"disable_oob_down_alarm":  disableOobDownAlarm,
-		"fips_enabled":            fipsEnabled,
-		"local_accounts":          localAccounts,
-		"mxedge_proxy_host":       mxedgeProxyHost,
-		"mxedge_proxy_port":       mxedgeProxyPort,
-		"protect_re":              protectRe,
-		"radius":                  radius,
-		"remove_existing_configs": remoteExistingConfigs,
-		"root_password":           rootPassword,
-		"tacacs":                  tacacs,
-		"use_mxedge_proxy":        useMxedgeProxy,
+		"ap_affinity_threshold":      apAffinityThreshold,
+		"cli_banner":                 cliBanner,
+		"cli_idle_timeout":           cliIdleTimeout,
+		"config_revert_timer":        configRevertTimer,
+		"dhcp_option_fqdn":           dhcpOptionFqdn,
+		"disable_oob_down_alarm":     disableOobDownAlarm,
+		"enable_hw_resource_monitor": enableHwResourceMonitor,
+		"fips_enabled":               fipsEnabled,
+		"local_accounts":             localAccounts,
+		"mxedge_proxy_host":          mxedgeProxyHost,
+		"mxedge_proxy_port":          mxedgeProxyPort,
+		"protect_re":                 protectRe,
+		"radius":                     radius,
+		"remove_existing_configs":    remoteExistingConfigs,
+		"root_password":              rootPassword,
+		"tacacs":                     tacacs,
+		"use_mxedge_proxy":           useMxedgeProxy,
 	}
 	data, e := NewSwitchMgmtValue(SwitchMgmtValue{}.AttributeTypes(ctx), dataMapValue)
 	diags.Append(e...)

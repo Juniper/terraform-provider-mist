@@ -49,6 +49,7 @@ func extraRoutesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m m
 		var nextQualified = types.MapNull(NextQualifiedValue{}.Type(ctx))
 		var noResolve basetypes.BoolValue
 		var preference basetypes.Int64Value
+		var tag basetypes.Int64Value
 		var via basetypes.StringValue
 
 		if d.Discard != nil {
@@ -66,6 +67,9 @@ func extraRoutesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m m
 		if d.Preference.Value() != nil {
 			preference = types.Int64Value(int64(*d.Preference.Value()))
 		}
+		if d.Tag.Value() != nil {
+			tag = types.Int64Value(int64(*d.Tag.Value()))
+		}
 		if d.Via != nil {
 			via = mistutils.NextHopViaAsString(d.Via)
 		}
@@ -76,6 +80,7 @@ func extraRoutesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m m
 			"next_qualified": nextQualified,
 			"no_resolve":     noResolve,
 			"preference":     preference,
+			"tag":            tag,
 			"via":            via,
 		}
 		data, e := NewExtraRoutesValue(ExtraRoutesValue{}.AttributeTypes(ctx), dataMapValue)

@@ -99,6 +99,22 @@ Optional:
   * for ERB/CRB, to group dist / esilag-access into pods
 - `pods` (List of Number) List of pod numbers this switch participates in
 
+Read-Only:
+
+- `deviceprofile_id` (String) Associated device profile identifier for the switch. Use the [Assign Org Device Profile]($e/Orgs%20Device%20Profiles/assignOrgDeviceProfile) endpoint to assign a Device Profile to the switch.
+- `downlink_ips` (List of String) IP addresses used by this switch for EVPN downlinks
+- `downlinks` (List of String) Switch MAC addresses connected as downlinks from this topology member
+- `esilaglinks` (List of String) Switch MAC addresses connected through ESI-LAG from this topology member
+- `evpn_id` (Number) Topology identifier number for this EVPN switch member
+- `mac` (String) Switch MAC address used to identify the topology member
+- `model` (String) Switch model for this topology member
+- `router_id` (String) Routing identifier used by this switch for EVPN routing
+- `site_id` (String) Associated site for this EVPN topology switch
+- `suggested_downlinks` (List of String) Builder-suggested downlink switch MAC addresses
+- `suggested_esilaglinks` (List of String) Builder-suggested ESI-LAG switch MAC addresses
+- `suggested_uplinks` (List of String) Builder-suggested uplink switch MAC addresses
+- `uplinks` (List of String) Switch MAC addresses connected as uplinks from this topology member
+
 
 <a id="nestedatt--evpn_options"></a>
 ### Nested Schema for `evpn_options`

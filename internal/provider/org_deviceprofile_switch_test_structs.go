@@ -126,6 +126,7 @@ type OrgDeviceprofileSwitchExtraRoutesValue struct {
 	NextQualified map[string]OrgDeviceprofileSwitchNextQualifiedValue `cty:"next_qualified" hcl:"next_qualified"`
 	NoResolve     *bool                                               `cty:"no_resolve" hcl:"no_resolve"`
 	Preference    *int64                                              `cty:"preference" hcl:"preference"`
+	Tag           *int64                                              `cty:"tag" hcl:"tag"`
 	Via           string                                              `cty:"via" hcl:"via"`
 }
 
@@ -177,16 +178,28 @@ type OrgDeviceprofileSwitchNetworksValue struct {
 }
 
 type OrgDeviceprofileSwitchMulticastValue struct {
+	DisablePim  *string `cty:"disable_pim" hcl:"disable_pim"`
 	Enabled     *bool   `cty:"enabled" hcl:"enabled"`
 	IgmpVersion *string `cty:"igmp_version" hcl:"igmp_version"`
 }
 
 type OrgDeviceprofileSwitchOobIpConfigValue struct {
+	Gateway              *string                           `cty:"gateway" hcl:"gateway"`
+	Ip                   *string                           `cty:"ip" hcl:"ip"`
+	Netmask              *string                           `cty:"netmask" hcl:"netmask"`
+	Network              *string                           `cty:"network" hcl:"network"`
+	Node1                *OrgDeviceprofileSwitchNode1Value `cty:"node1" hcl:"node1"`
+	OobIpConfigType      *string                           `cty:"type" hcl:"type"`
+	UseMgmtVrf           *bool                             `cty:"use_mgmt_vrf" hcl:"use_mgmt_vrf"`
+	UseMgmtVrfForHostOut *bool                             `cty:"use_mgmt_vrf_for_host_out" hcl:"use_mgmt_vrf_for_host_out"`
+}
+
+type OrgDeviceprofileSwitchNode1Value struct {
 	Gateway              *string `cty:"gateway" hcl:"gateway"`
 	Ip                   *string `cty:"ip" hcl:"ip"`
 	Netmask              *string `cty:"netmask" hcl:"netmask"`
 	Network              *string `cty:"network" hcl:"network"`
-	OobIpConfigType      *string `cty:"type" hcl:"type"`
+	Node1Type            *string `cty:"type" hcl:"type"`
 	UseMgmtVrf           *bool   `cty:"use_mgmt_vrf" hcl:"use_mgmt_vrf"`
 	UseMgmtVrfForHostOut *bool   `cty:"use_mgmt_vrf_for_host_out" hcl:"use_mgmt_vrf_for_host_out"`
 }
@@ -271,10 +284,12 @@ type OrgDeviceprofileSwitchPortUsagesValue struct {
 	GuestNetwork                             *string                                  `cty:"guest_network" hcl:"guest_network"`
 	InterIsolationNetworkLink                *bool                                    `cty:"inter_isolation_network_link" hcl:"inter_isolation_network_link"`
 	InterSwitchLink                          *bool                                    `cty:"inter_switch_link" hcl:"inter_switch_link"`
+	KeepSessionForIdleClient                 *bool                                    `cty:"keep_session_for_idle_client" hcl:"keep_session_for_idle_client"`
 	MacAuthOnly                              *bool                                    `cty:"mac_auth_only" hcl:"mac_auth_only"`
 	MacAuthPreferred                         *bool                                    `cty:"mac_auth_preferred" hcl:"mac_auth_preferred"`
 	MacAuthProtocol                          *string                                  `cty:"mac_auth_protocol" hcl:"mac_auth_protocol"`
 	MacLimit                                 *string                                  `cty:"mac_limit" hcl:"mac_limit"`
+	McastRouterLink                          *bool                                    `cty:"mcast_router_link" hcl:"mcast_router_link"`
 	Mode                                     *string                                  `cty:"mode" hcl:"mode"`
 	Mtu                                      *string                                  `cty:"mtu" hcl:"mtu"`
 	Networks                                 []string                                 `cty:"networks" hcl:"networks"`
@@ -321,18 +336,19 @@ type OrgDeviceprofileSwitchStormControlValue struct {
 }
 
 type OrgDeviceprofileSwitchRadiusConfigValue struct {
-	AcctImmediateUpdate *bool                                    `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
-	AcctInterimInterval *int64                                   `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
-	AcctServers         []OrgDeviceprofileSwitchAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
-	AuthServerSelection *string                                  `cty:"auth_server_selection" hcl:"auth_server_selection"`
-	AuthServers         []OrgDeviceprofileSwitchAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
-	AuthServersRetries  *int64                                   `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
-	AuthServersTimeout  *int64                                   `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
-	CoaEnabled          *bool                                    `cty:"coa_enabled" hcl:"coa_enabled"`
-	CoaPort             *string                                  `cty:"coa_port" hcl:"coa_port"`
-	FastDot1xTimers     *bool                                    `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
-	Network             *string                                  `cty:"network" hcl:"network"`
-	SourceIp            *string                                  `cty:"source_ip" hcl:"source_ip"`
+	AcctImmediateUpdate     *bool                                    `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
+	AcctInterimInterval     *int64                                   `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
+	AcctServers             []OrgDeviceprofileSwitchAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
+	AuthServerSelection     *string                                  `cty:"auth_server_selection" hcl:"auth_server_selection"`
+	AuthServers             []OrgDeviceprofileSwitchAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
+	AuthServersRetries      *int64                                   `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
+	AuthServersTimeout      *int64                                   `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
+	CoaEnabled              *bool                                    `cty:"coa_enabled" hcl:"coa_enabled"`
+	CoaPort                 *string                                  `cty:"coa_port" hcl:"coa_port"`
+	FastDot1xTimers         *bool                                    `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
+	Network                 *string                                  `cty:"network" hcl:"network"`
+	NoResolveRadiusHostname *bool                                    `cty:"no_resolve_radius_hostname" hcl:"no_resolve_radius_hostname"`
+	SourceIp                *string                                  `cty:"source_ip" hcl:"source_ip"`
 }
 
 type OrgDeviceprofileSwitchAcctServersValue struct {
@@ -430,6 +446,7 @@ type OrgDeviceprofileSwitchMatchingValue struct {
 	Community []string `cty:"community" hcl:"community"`
 	Prefix    []string `cty:"prefix" hcl:"prefix"`
 	Protocol  []string `cty:"protocol" hcl:"protocol"`
+	Tag       []int64  `cty:"tag" hcl:"tag"`
 }
 
 type OrgDeviceprofileSwitchRoutingPolicyTermActionsValue struct {
@@ -573,22 +590,23 @@ type OrgDeviceprofileSwitchStpConfigValue struct {
 }
 
 type OrgDeviceprofileSwitchSwitchMgmtValue struct {
-	ApAffinityThreshold   *int64                                              `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
-	CliBanner             *string                                             `cty:"cli_banner" hcl:"cli_banner"`
-	CliIdleTimeout        *int64                                              `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
-	ConfigRevertTimer     *int64                                              `cty:"config_revert_timer" hcl:"config_revert_timer"`
-	DhcpOptionFqdn        *bool                                               `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   *bool                                               `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
-	FipsEnabled           *bool                                               `cty:"fips_enabled" hcl:"fips_enabled"`
-	LocalAccounts         map[string]OrgDeviceprofileSwitchLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
-	MxedgeProxyHost       *string                                             `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
-	MxedgeProxyPort       *string                                             `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
-	ProtectRe             *OrgDeviceprofileSwitchProtectReValue               `cty:"protect_re" hcl:"protect_re"`
-	Radius                *OrgDeviceprofileSwitchRadiusValue                  `cty:"radius" hcl:"radius"`
-	RemoveExistingConfigs *bool                                               `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
-	RootPassword          *string                                             `cty:"root_password" hcl:"root_password"`
-	Tacacs                *OrgDeviceprofileSwitchTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
-	UseMxedgeProxy        *bool                                               `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
+	ApAffinityThreshold     *int64                                              `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
+	CliBanner               *string                                             `cty:"cli_banner" hcl:"cli_banner"`
+	CliIdleTimeout          *int64                                              `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
+	ConfigRevertTimer       *int64                                              `cty:"config_revert_timer" hcl:"config_revert_timer"`
+	DhcpOptionFqdn          *bool                                               `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     *bool                                               `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor *bool                                               `cty:"enable_hw_resource_monitor" hcl:"enable_hw_resource_monitor"`
+	FipsEnabled             *bool                                               `cty:"fips_enabled" hcl:"fips_enabled"`
+	LocalAccounts           map[string]OrgDeviceprofileSwitchLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
+	MxedgeProxyHost         *string                                             `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
+	MxedgeProxyPort         *string                                             `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
+	ProtectRe               *OrgDeviceprofileSwitchProtectReValue               `cty:"protect_re" hcl:"protect_re"`
+	Radius                  *OrgDeviceprofileSwitchRadiusValue                  `cty:"radius" hcl:"radius"`
+	RemoveExistingConfigs   *bool                                               `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
+	RootPassword            *string                                             `cty:"root_password" hcl:"root_password"`
+	Tacacs                  *OrgDeviceprofileSwitchTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
+	UseMxedgeProxy          *bool                                               `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
 }
 
 type OrgDeviceprofileSwitchLocalAccountsValue struct {

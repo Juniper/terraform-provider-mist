@@ -110,7 +110,7 @@ func TerraformToSdk(ctx context.Context, plan *OrgDeviceprofileSwitchModel) (mod
 	if plan.OobIpConfig.IsNull() || plan.OobIpConfig.IsUnknown() {
 		unset["-oob_ip_config"] = ""
 	} else {
-		data.OobIpConfig = oobIpConfigTerraformToSdk(plan.OobIpConfig)
+		data.OobIpConfig = oobIpConfigTerraformToSdk(ctx, plan.OobIpConfig)
 	}
 
 	if plan.OspfAreas.IsNull() || plan.OspfAreas.IsUnknown() {

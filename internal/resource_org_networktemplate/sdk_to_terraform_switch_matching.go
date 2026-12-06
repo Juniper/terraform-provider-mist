@@ -203,6 +203,7 @@ func switchMatchingRulesSdkToTerraform(ctx context.Context, diags *diag.Diagnost
 	for _, d := range l {
 
 		var additionalConfigCmds = types.ListNull(types.StringType)
+		var aoscxInternalVlanRange basetypes.StringValue
 		var defaultPortUsage basetypes.StringValue
 		var matchModel basetypes.StringValue
 		var matchName basetypes.StringValue
@@ -237,6 +238,9 @@ func switchMatchingRulesSdkToTerraform(ctx context.Context, diags *diag.Diagnost
 		if len(d.AdditionalConfigCmds) > 0 {
 			additionalConfigCmds = mistutils.ListOfStringSdkToTerraform(d.AdditionalConfigCmds)
 		}
+		if d.AoscxInternalVlanRange != nil {
+			aoscxInternalVlanRange = types.StringValue(*d.AoscxInternalVlanRange)
+		}
 		if d.DefaultPortUsage != nil {
 			defaultPortUsage = types.StringValue(*d.DefaultPortUsage)
 		}
@@ -260,18 +264,19 @@ func switchMatchingRulesSdkToTerraform(ctx context.Context, diags *diag.Diagnost
 		}
 
 		dataMapValue := map[string]attr.Value{
-			"additional_config_cmds": additionalConfigCmds,
-			"default_port_usage":     defaultPortUsage,
-			"match_model":            matchModel,
-			"match_name":             matchName,
-			"match_name_offset":      matchNameOffset,
-			"match_role":             matchRole,
-			"name":                   name,
-			"port_config":            portConfig,
-			"port_mirroring":         portMirroring,
-			"stp_config":             stpConfig,
-			"ip_config":              ipConfig,
-			"oob_ip_config":          oobIpConfig,
+			"additional_config_cmds":    additionalConfigCmds,
+			"aoscx_internal_vlan_range": aoscxInternalVlanRange,
+			"default_port_usage":        defaultPortUsage,
+			"match_model":               matchModel,
+			"match_name":                matchName,
+			"match_name_offset":         matchNameOffset,
+			"match_role":                matchRole,
+			"name":                      name,
+			"port_config":               portConfig,
+			"port_mirroring":            portMirroring,
+			"stp_config":                stpConfig,
+			"ip_config":                 ipConfig,
+			"oob_ip_config":             oobIpConfig,
 		}
 		data, e := NewMatchingRulesValue(MatchingRulesValue{}.AttributeTypes(ctx), dataMapValue)
 		diags.Append(e...)

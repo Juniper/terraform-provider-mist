@@ -101,7 +101,7 @@ func TerraformToSdk(ctx context.Context, plan *DeviceGatewayModel) (models.MistD
 	if plan.MnhaConfig.IsNull() || plan.MnhaConfig.IsUnknown() {
 		unset["-mnha_config"] = ""
 	} else {
-		data.MnhaConfig = mnhaConfigTerraformToSdk(plan.MnhaConfig)
+		data.MnhaConfig = mnhaConfigTerraformToSdk(ctx, &diags, plan.MnhaConfig)
 	}
 
 	// Handle backwards compatibility between mist_configured and managed

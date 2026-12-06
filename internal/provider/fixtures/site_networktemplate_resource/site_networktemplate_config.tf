@@ -26,6 +26,7 @@ extra_routes = {
     via = "192.168.1.1"
     metric = 50
     preference = 2
+    tag = 100
     no_resolve = true
     discard = false
     next_qualified = {
@@ -49,6 +50,24 @@ mist_nac = {
   enabled = true
   network = "lan"
 }
+mnha_config = {
+  enabled = true
+  icl = {
+    back_to_back = true
+    encrypted    = true
+  }
+  node_macs = ["aabbccddee01", "aabbccddee02"]
+  redundancy_groups = {
+    "1" = {
+      primary_node = "node0"
+      probe_host   = "192.168.1.1"
+    }
+    "2" = {
+      primary_node = "node1"
+      probe_host   = "192.168.1.2"
+    }
+  }
+}
 networks = {
   "lan" = {
     vlan_id = "100"
@@ -61,6 +80,7 @@ networks = {
     multicast = {
       enabled = true
       igmp_version = "3"
+      disable_pim = "true"
     }
   }
   "guest" = {
@@ -124,6 +144,7 @@ port_usages = {
     poe_priority = "low"
     poe_keep_state_when_reboot = true
     enable_qos = true
+    mcast_router_link = true
     storm_control = {
       no_broadcast = false
       no_multicast = false
@@ -131,6 +152,13 @@ port_usages = {
       no_unknown_unicast = false
       percentage = 80
     }
+  }
+  "dot1x_access" = {
+    mode = "access"
+    port_network = "lan"
+    port_auth = "dot1x"
+    reauth_interval = "0"
+    keep_session_for_idle_client = true
   }
   "dynamic_access" = {
     mode = "dynamic"
@@ -165,6 +193,7 @@ radius_config = {
   coa_enabled = true
   coa_port = 3799
   network = "lan"
+  no_resolve_radius_hostname = true
   source_ip = "192.168.1.100"
 }
 remote_syslog = {
@@ -239,6 +268,10 @@ routing_policies = {
           ],
           community = [
             "my_com"
+          ],
+          tag = [
+            100,
+            200
           ]
         },
         actions = {
@@ -444,6 +477,7 @@ switch_matching = {
       match_name = "switch-*"
       match_role = "access"
       name = "access_switches"
+      aoscx_internal_vlan_range = "3500-3700"
       port_config = {
         "ge-0/0/0-23" = {
           usage = "lan"
@@ -463,6 +497,7 @@ switch_matching = {
 }
 switch_mgmt = {
   config_revert_timer = 10
+  enable_hw_resource_monitor = true
   dhcp_option_fqdn = true
   mxedge_proxy_host = "192.168.1.30"
   mxedge_proxy_port = 2222

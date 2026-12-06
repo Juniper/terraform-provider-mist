@@ -73,3 +73,36 @@
   url     = "https://disabled.webhook.com/endpoint"
   topics  = ["alarms"]
   enabled = false
+␞
+name    = "Webhook With Rules"
+url     = "https://rules.webhook.com/endpoint"
+type    = "http-post"
+enabled = true
+topics = [
+  "device-events",
+  "alarms"
+]
+rules = {
+  "device-events" = [
+    {
+      action = "accept"
+      matching = {
+        type = ["AP_DISCONNECTED", "SW_DISCONNECTED"]
+      }
+    },
+    {
+      action = "drop"
+      matching = {
+        type = ["AP_RESTARTED"]
+      }
+    }
+  ]
+  "alarms" = [
+    {
+      action = "accept"
+      matching = {
+        severity = ["critical", "major"]
+      }
+    }
+  ]
+}

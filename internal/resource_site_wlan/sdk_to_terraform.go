@@ -63,6 +63,7 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 	var dynamicVlan = NewDynamicVlanValueNull()
 	var enableFtm types.Bool
 	var enableLocalKeycaching types.Bool
+	var enableMlo types.Bool
 	var enableWirelessBridging types.Bool
 	var enableWirelessBridgingDhcpTracking types.Bool
 	var enabled types.Bool
@@ -103,6 +104,7 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 	var siteId = types.StringValue("")
 	var sleExcluded types.Bool
 	var ssid types.String
+	var timezoneIe types.Bool
 	var useEapolV1 types.Bool
 	var vlanEnabled types.Bool
 	var vlanId types.String
@@ -300,6 +302,10 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 		enableLocalKeycaching = types.BoolValue(*data.EnableLocalKeycaching)
 	}
 
+	if data.EnableMlo != nil {
+		enableMlo = types.BoolValue(*data.EnableMlo)
+	}
+
 	if data.EnableWirelessBridging != nil {
 		enableWirelessBridging = types.BoolValue(*data.EnableWirelessBridging)
 	}
@@ -465,6 +471,10 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 
 	ssid = types.StringValue(data.Ssid)
 
+	if data.TimezoneIe != nil {
+		timezoneIe = types.BoolValue(*data.TimezoneIe)
+	}
+
 	if data.UseEapolV1 != nil {
 		useEapolV1 = types.BoolValue(*data.UseEapolV1)
 	}
@@ -559,6 +569,7 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 	state.DynamicVlan = dynamicVlan
 	state.EnableFtm = enableFtm
 	state.EnableLocalKeycaching = enableLocalKeycaching
+	state.EnableMlo = enableMlo
 	state.EnableWirelessBridging = enableWirelessBridging
 	state.EnableWirelessBridgingDhcpTracking = enableWirelessBridgingDhcpTracking
 	state.Enabled = enabled
@@ -599,6 +610,7 @@ func SdkToTerraform(ctx context.Context, data *models.Wlan) (SiteWlanModel, diag
 	state.SiteId = siteId
 	state.SleExcluded = sleExcluded
 	state.Ssid = ssid
+	state.TimezoneIe = timezoneIe
 	state.UseEapolV1 = useEapolV1
 	state.VlanEnabled = vlanEnabled
 	state.VlanId = vlanId

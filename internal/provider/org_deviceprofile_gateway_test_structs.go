@@ -326,6 +326,7 @@ type OrgDeviceprofileGatewayPortIpConfigValue struct {
 	Gateway6         *string  `cty:"gateway6" hcl:"gateway6"`
 	Ip               *string  `cty:"ip" hcl:"ip"`
 	Ip6              *string  `cty:"ip6" hcl:"ip6"`
+	MnhaVip          *string  `cty:"mnha_vip" hcl:"mnha_vip"`
 	Netmask          *string  `cty:"netmask" hcl:"netmask"`
 	Netmask6         *string  `cty:"netmask6" hcl:"netmask6"`
 	Network          *string  `cty:"network" hcl:"network"`

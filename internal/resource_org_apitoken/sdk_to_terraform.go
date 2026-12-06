@@ -31,6 +31,31 @@ func SdkToTerraform(ctx context.Context, data models.OrgApitoken, previousState 
 	state.Id = types.StringValue(data.Id.String())
 
 	state.Name = types.StringValue(data.Name)
+	if data.OauthClientId != nil {
+		state.OauthClientId = types.StringValue(*data.OauthClientId)
+	} else {
+		state.OauthClientId = types.StringNull()
+	}
+	if data.OauthEnabled != nil {
+		state.OauthEnabled = types.BoolValue(*data.OauthEnabled)
+	} else {
+		state.OauthEnabled = types.BoolNull()
+	}
+	if data.OauthPkceRequired != nil {
+		state.OauthPkceRequired = types.BoolValue(*data.OauthPkceRequired)
+	} else {
+		state.OauthPkceRequired = types.BoolNull()
+	}
+	if data.OauthRedirectUris != nil {
+		state.OauthRedirectUris = mistutils.ListOfStringSdkToTerraform(data.OauthRedirectUris)
+	} else {
+		state.OauthRedirectUris = types.ListNull(types.StringType)
+	}
+	if data.OauthTtl != nil {
+		state.OauthTtl = types.Int64Value(int64(*data.OauthTtl))
+	} else {
+		state.OauthTtl = types.Int64Null()
+	}
 	state.OrgId = types.StringValue(data.OrgId.String())
 	state.Privileges = privilegesSdkToTerraform(ctx, &diags, data.Privileges)
 	if data.SrcIps != nil {

@@ -21,6 +21,11 @@ func authSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, data *mode
 		anticlogThreshold = types.Int64Value(int64(*data.AnticlogThreshold))
 	}
 
+	var disableGtkRekey basetypes.BoolValue
+	if data.DisableGtkRekey != nil {
+		disableGtkRekey = types.BoolValue(*data.DisableGtkRekey)
+	}
+
 	var eapReauth basetypes.BoolValue
 	if data.EapReauth != nil {
 		eapReauth = types.BoolValue(*data.EapReauth)
@@ -92,6 +97,7 @@ func authSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, data *mode
 
 	dataMap := map[string]attr.Value{
 		"anticlog_threshold":       anticlogThreshold,
+		"disable_gtk_rekey":        disableGtkRekey,
 		"eap_reauth":               eapReauth,
 		"enable_beacon_protection": enableBeaconProtection,
 		"enable_gcmp256":           enableGcmp256,

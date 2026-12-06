@@ -41,3 +41,15 @@ op = "in"
 values = ["guest-wifi"]
 mac = "5c5b35000001"
 vlan_id = "100"
+
+␞
+name = "wxtag_gbp_resource"
+type = "gbp_resource"
+gbp_tags = [100, 200, 65535]
+specs = [
+  {
+    protocol   = "tcp"
+    port_range = "443"
+    subnets    = ["10.10.0.0/16"]
+  }
+]

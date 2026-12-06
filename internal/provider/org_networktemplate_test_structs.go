@@ -93,6 +93,7 @@ type OrgNetworktemplateExtraRoutesValue struct {
 	NextQualified map[string]OrgNetworktemplateNextQualifiedValue `cty:"next_qualified" hcl:"next_qualified"`
 	NoResolve     *bool                                           `cty:"no_resolve" hcl:"no_resolve"`
 	Preference    *int64                                          `cty:"preference" hcl:"preference"`
+	Tag           *int64                                          `cty:"tag" hcl:"tag"`
 	Via           string                                          `cty:"via" hcl:"via"`
 }
 
@@ -137,6 +138,7 @@ type OrgNetworktemplateNetworksValue struct {
 }
 
 type OrgNetworktemplateMulticastValue struct {
+	DisablePim  *string `cty:"disable_pim" hcl:"disable_pim"`
 	Enabled     *bool   `cty:"enabled" hcl:"enabled"`
 	IgmpVersion *string `cty:"igmp_version" hcl:"igmp_version"`
 }
@@ -189,10 +191,12 @@ type OrgNetworktemplatePortUsagesValue struct {
 	GuestNetwork                             *string                              `cty:"guest_network" hcl:"guest_network"`
 	InterIsolationNetworkLink                *bool                                `cty:"inter_isolation_network_link" hcl:"inter_isolation_network_link"`
 	InterSwitchLink                          *bool                                `cty:"inter_switch_link" hcl:"inter_switch_link"`
+	KeepSessionForIdleClient                 *bool                                `cty:"keep_session_for_idle_client" hcl:"keep_session_for_idle_client"`
 	MacAuthOnly                              *bool                                `cty:"mac_auth_only" hcl:"mac_auth_only"`
 	MacAuthPreferred                         *bool                                `cty:"mac_auth_preferred" hcl:"mac_auth_preferred"`
 	MacAuthProtocol                          *string                              `cty:"mac_auth_protocol" hcl:"mac_auth_protocol"`
 	MacLimit                                 *string                              `cty:"mac_limit" hcl:"mac_limit"`
+	McastRouterLink                          *bool                                `cty:"mcast_router_link" hcl:"mcast_router_link"`
 	Mode                                     *string                              `cty:"mode" hcl:"mode"`
 	Mtu                                      *string                              `cty:"mtu" hcl:"mtu"`
 	Networks                                 []string                             `cty:"networks" hcl:"networks"`
@@ -240,18 +244,19 @@ type OrgNetworktemplateStormControlValue struct {
 }
 
 type OrgNetworktemplateRadiusConfigValue struct {
-	AcctImmediateUpdate *bool                                `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
-	AcctInterimInterval *int64                               `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
-	AcctServers         []OrgNetworktemplateAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
-	AuthServerSelection *string                              `cty:"auth_server_selection" hcl:"auth_server_selection"`
-	AuthServers         []OrgNetworktemplateAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
-	AuthServersRetries  *int64                               `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
-	AuthServersTimeout  *int64                               `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
-	CoaEnabled          *bool                                `cty:"coa_enabled" hcl:"coa_enabled"`
-	CoaPort             *string                              `cty:"coa_port" hcl:"coa_port"`
-	FastDot1xTimers     *bool                                `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
-	Network             *string                              `cty:"network" hcl:"network"`
-	SourceIp            *string                              `cty:"source_ip" hcl:"source_ip"`
+	AcctImmediateUpdate     *bool                                `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
+	AcctInterimInterval     *int64                               `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
+	AcctServers             []OrgNetworktemplateAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
+	AuthServerSelection     *string                              `cty:"auth_server_selection" hcl:"auth_server_selection"`
+	AuthServers             []OrgNetworktemplateAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
+	AuthServersRetries      *int64                               `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
+	AuthServersTimeout      *int64                               `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
+	CoaEnabled              *bool                                `cty:"coa_enabled" hcl:"coa_enabled"`
+	CoaPort                 *string                              `cty:"coa_port" hcl:"coa_port"`
+	FastDot1xTimers         *bool                                `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
+	Network                 *string                              `cty:"network" hcl:"network"`
+	NoResolveRadiusHostname *bool                                `cty:"no_resolve_radius_hostname" hcl:"no_resolve_radius_hostname"`
+	SourceIp                *string                              `cty:"source_ip" hcl:"source_ip"`
 }
 
 type OrgNetworktemplateAcctServersValue struct {
@@ -349,6 +354,7 @@ type OrgNetworktemplateMatchingValue struct {
 	Community []string `cty:"community" hcl:"community"`
 	Prefix    []string `cty:"prefix" hcl:"prefix"`
 	Protocol  []string `cty:"protocol" hcl:"protocol"`
+	Tag       []int64  `cty:"tag" hcl:"tag"`
 }
 
 type OrgNetworktemplateRoutingPolicyTermActionsValue struct {
@@ -493,18 +499,19 @@ type OrgNetworktemplateSwitchMatchingValue struct {
 }
 
 type OrgNetworktemplateMatchingRulesValue struct {
-	AdditionalConfigCmds []string                                        `cty:"additional_config_cmds" hcl:"additional_config_cmds"`
-	DefaultPortUsage     *string                                         `cty:"default_port_usage" hcl:"default_port_usage"`
-	IpConfig             *OrgNetworktemplateIpConfigValue                `cty:"ip_config" hcl:"ip_config"`
-	MatchModel           *string                                         `cty:"match_model" hcl:"match_model"`
-	MatchName            *string                                         `cty:"match_name" hcl:"match_name"`
-	MatchNameOffset      *int64                                          `cty:"match_name_offset" hcl:"match_name_offset"`
-	MatchRole            *string                                         `cty:"match_role" hcl:"match_role"`
-	Name                 *string                                         `cty:"name" hcl:"name"`
-	OobIpConfig          *OrgNetworktemplateOobIpConfigValue             `cty:"oob_ip_config" hcl:"oob_ip_config"`
-	PortConfig           map[string]OrgNetworktemplatePortConfigValue    `cty:"port_config" hcl:"port_config"`
-	PortMirroring        map[string]OrgNetworktemplatePortMirroringValue `cty:"port_mirroring" hcl:"port_mirroring"`
-	StpConfig            *OrgNetworktemplateStpConfigValue               `cty:"stp_config" hcl:"stp_config"`
+	AdditionalConfigCmds   []string                                        `cty:"additional_config_cmds" hcl:"additional_config_cmds"`
+	AoscxInternalVlanRange *string                                         `cty:"aoscx_internal_vlan_range" hcl:"aoscx_internal_vlan_range"`
+	DefaultPortUsage       *string                                         `cty:"default_port_usage" hcl:"default_port_usage"`
+	IpConfig               *OrgNetworktemplateIpConfigValue                `cty:"ip_config" hcl:"ip_config"`
+	MatchModel             *string                                         `cty:"match_model" hcl:"match_model"`
+	MatchName              *string                                         `cty:"match_name" hcl:"match_name"`
+	MatchNameOffset        *int64                                          `cty:"match_name_offset" hcl:"match_name_offset"`
+	MatchRole              *string                                         `cty:"match_role" hcl:"match_role"`
+	Name                   *string                                         `cty:"name" hcl:"name"`
+	OobIpConfig            *OrgNetworktemplateOobIpConfigValue             `cty:"oob_ip_config" hcl:"oob_ip_config"`
+	PortConfig             map[string]OrgNetworktemplatePortConfigValue    `cty:"port_config" hcl:"port_config"`
+	PortMirroring          map[string]OrgNetworktemplatePortMirroringValue `cty:"port_mirroring" hcl:"port_mirroring"`
+	StpConfig              *OrgNetworktemplateStpConfigValue               `cty:"stp_config" hcl:"stp_config"`
 }
 
 type OrgNetworktemplateIpConfigValue struct {
@@ -545,22 +552,23 @@ type OrgNetworktemplateStpConfigValue struct {
 }
 
 type OrgNetworktemplateSwitchMgmtValue struct {
-	ApAffinityThreshold   *int64                                          `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
-	CliBanner             *string                                         `cty:"cli_banner" hcl:"cli_banner"`
-	CliIdleTimeout        *int64                                          `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
-	ConfigRevertTimer     *int64                                          `cty:"config_revert_timer" hcl:"config_revert_timer"`
-	DhcpOptionFqdn        *bool                                           `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   *bool                                           `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
-	FipsEnabled           *bool                                           `cty:"fips_enabled" hcl:"fips_enabled"`
-	LocalAccounts         map[string]OrgNetworktemplateLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
-	MxedgeProxyHost       *string                                         `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
-	MxedgeProxyPort       *string                                         `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
-	ProtectRe             *OrgNetworktemplateProtectReValue               `cty:"protect_re" hcl:"protect_re"`
-	Radius                *OrgNetworktemplateRadiusValue                  `cty:"radius" hcl:"radius"`
-	RemoveExistingConfigs *bool                                           `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
-	RootPassword          *string                                         `cty:"root_password" hcl:"root_password"`
-	Tacacs                *OrgNetworktemplateTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
-	UseMxedgeProxy        *bool                                           `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
+	ApAffinityThreshold     *int64                                          `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
+	CliBanner               *string                                         `cty:"cli_banner" hcl:"cli_banner"`
+	CliIdleTimeout          *int64                                          `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
+	ConfigRevertTimer       *int64                                          `cty:"config_revert_timer" hcl:"config_revert_timer"`
+	DhcpOptionFqdn          *bool                                           `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     *bool                                           `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor *bool                                           `cty:"enable_hw_resource_monitor" hcl:"enable_hw_resource_monitor"`
+	FipsEnabled             *bool                                           `cty:"fips_enabled" hcl:"fips_enabled"`
+	LocalAccounts           map[string]OrgNetworktemplateLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
+	MxedgeProxyHost         *string                                         `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
+	MxedgeProxyPort         *string                                         `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
+	ProtectRe               *OrgNetworktemplateProtectReValue               `cty:"protect_re" hcl:"protect_re"`
+	Radius                  *OrgNetworktemplateRadiusValue                  `cty:"radius" hcl:"radius"`
+	RemoveExistingConfigs   *bool                                           `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
+	RootPassword            *string                                         `cty:"root_password" hcl:"root_password"`
+	Tacacs                  *OrgNetworktemplateTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
+	UseMxedgeProxy          *bool                                           `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
 }
 
 type OrgNetworktemplateLocalAccountsValue struct {

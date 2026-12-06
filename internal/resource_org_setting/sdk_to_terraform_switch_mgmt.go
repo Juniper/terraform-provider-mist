@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-func switchMgmtSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.OrgSettingSwitchMgmt) SwitchMgmtValue {
+func switchMgmtSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.SwitchMgmt) SwitchMgmtValue {
 
 	var apAffinityThreshold basetypes.Int64Value
 

@@ -31,13 +31,13 @@ func vrfInstanceExtraRouteTerraformToSdk(d basetypes.MapValue) map[string]models
 	return data
 }
 
-func vrfInstanceExtraRoute6TerraformToSdk(d basetypes.MapValue) map[string]models.VrfExtraRoute {
-	data := make(map[string]models.VrfExtraRoute)
+func vrfInstanceExtraRoute6TerraformToSdk(d basetypes.MapValue) map[string]models.VrfExtraRoute6 {
+	data := make(map[string]models.VrfExtraRoute6)
 	for itemName, itemValue := range d.Elements() {
 		var itemInterface interface{} = itemValue
 		itemObj := itemInterface.(VrfExtraRoutes6Value)
 
-		var dataItem models.VrfExtraRoute
+		var dataItem models.VrfExtraRoute6
 		if itemObj.Via.ValueStringPointer() != nil {
 			dataItem.Via = models.ToPointer(itemObj.Via.ValueString())
 		}
@@ -66,7 +66,7 @@ func vrfInstancesTerraformToSdk(d basetypes.MapValue) map[string]models.SwitchVr
 			dataItem.ExtraRoutes = vrfInstanceExtraRouteTerraformToSdk(itemObj.VrfExtraRoutes)
 		}
 		if !itemObj.VrfExtraRoutes6.IsNull() && !itemObj.VrfExtraRoutes6.IsUnknown() {
-			dataItem.ExtraRoutes = vrfInstanceExtraRoute6TerraformToSdk(itemObj.VrfExtraRoutes6)
+			dataItem.ExtraRoutes6 = vrfInstanceExtraRoute6TerraformToSdk(itemObj.VrfExtraRoutes6)
 		}
 		if !itemObj.MulticastConfig.IsNull() && !itemObj.MulticastConfig.IsUnknown() {
 			attrs := itemObj.MulticastConfig.Attributes()

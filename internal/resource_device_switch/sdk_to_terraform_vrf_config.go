@@ -13,21 +13,49 @@ import (
 	mistutils "github.com/Juniper/terraform-provider-mist/internal/commons/utils"
 )
 
-func vrfConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.VrfConfig) VrfConfigValue {
+func vrfConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.SwitchVrfConfig) VrfConfigValue {
 
 	var enabled basetypes.BoolValue
+	var vrfs = types.MapNull(VrfsValue{}.Type(ctx))
 
 	if d != nil && d.Enabled != nil {
 		enabled = types.BoolValue(*d.Enabled)
 	}
+	if d != nil && len(d.Vrfs) > 0 {
+		vrfs = vrfConfigVrfsSdkToTerraform(ctx, diags, d.Vrfs)
+	}
 
 	dataMapValue := map[string]attr.Value{
 		"enabled": enabled,
+		"vrfs":    vrfs,
 	}
 	data, e := NewVrfConfigValue(VrfConfigValue{}.AttributeTypes(ctx), dataMapValue)
 	diags.Append(e...)
 
 	return data
+}
+
+func vrfConfigVrfsSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m map[string]models.SwitchVrfConfigVrf) basetypes.MapValue {
+	mapItemValue := make(map[string]attr.Value)
+	for k, d := range m {
+		var loopbackIp basetypes.StringValue
+
+		if d.LoopbackIp != nil {
+			loopbackIp = types.StringValue(*d.LoopbackIp)
+		}
+
+		dataMapValue := map[string]attr.Value{
+			"loopback_ip": loopbackIp,
+		}
+		data, e := NewVrfsValue(VrfsValue{}.AttributeTypes(ctx), dataMapValue)
+		diags.Append(e...)
+
+		mapItemValue[k] = data
+	}
+
+	stateResult, e := types.MapValueFrom(ctx, VrfsValue{}.Type(ctx), mapItemValue)
+	diags.Append(e...)
+	return stateResult
 }
 
 func vrfInstanceExtraRouteSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m map[string]models.VrfExtraRoute) basetypes.MapValue {

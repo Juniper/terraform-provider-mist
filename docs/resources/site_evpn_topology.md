@@ -19,30 +19,9 @@ EVPN allows an alternative but more efficient LAN architecture utilizing VxLAN /
 ## Example Usage
 
 ```terraform
-resource "mist_org_inventory" "evpn_topology_switches" {
-  org_id = "c0c92f93-d702-4cb7-a661-aaca08cfcf74"
-  inventory = {
-    "HY5BD8EVMSRQRCV" = {
-      site_id = "87e30472-720a-42c5-acd9-ac95213d08b3"
-    }
-    "P9ZRN52RXQEQNH5" = {
-      site_id = "87e30472-720a-42c5-acd9-ac95213d08b3"
-    }
-    "HNCNY3DWSAKJFPB" = {
-      site_id = "87e30472-720a-42c5-acd9-ac95213d08b3"
-    }
-    "GSK46S5XKH657DG" = {
-      site_id = "87e30472-720a-42c5-acd9-ac95213d08b3"
-    }
-  }
-}
-
-resource "mist_site_evpn_topology" "evpn_one" {
-  site_id = "87e30472-720a-42c5-acd9-ac95213d08b3"
+resource "mist_site_site_evpn_topology" "evpn_one" {
+  site_id = mist_site.terraform_test.id
   name    = "evpn_one"
-  depends_on = [
-    mist_org_inventory.evpn_topology_switches,
-  ]
   evpn_options = {
     routed_at = "core"
     overlay = {
@@ -59,20 +38,32 @@ resource "mist_site_evpn_topology" "evpn_one" {
     }
     auto_router_id_subnet = "172.16.254.0/23"
   }
-  switches = {
-    "0200030001fe" = {
+  switches = [
+    {
+      mac  = "020004000001"
       role = "core"
-    }
-    "0200030001ff" = {
+    },
+    {
+      mac  = "02000400002"
       role = "core"
-    }
-    "020003000200" = {
+    },
+    {
+      mac  = "02000400003"
+      role = "distribution"
+    },
+    {
+      mac  = "02000400004"
+      role = "distribution"
+    },
+    {
+      mac  = "02000400005"
+      role = "access"
+    },
+    {
+      mac  = "02000400006"
       role = "access"
     }
-    "020003000201" = {
-      role = "access"
-    }
-  }
+  ]
 }
 ```
 
@@ -108,6 +99,22 @@ Optional:
   * for CLOS, to group dist / access switches into pods
   * for ERB/CRB, to group dist / esilag-access into pods
 - `pods` (List of Number) List of pod numbers this switch participates in
+
+Read-Only:
+
+- `deviceprofile_id` (String) Associated device profile identifier for the switch. Use the [Assign Org Device Profile]($e/Orgs%20Device%20Profiles/assignOrgDeviceProfile) endpoint to assign a Device Profile to the switch.
+- `downlink_ips` (List of String) IP addresses used by this switch for EVPN downlinks
+- `downlinks` (List of String) Switch MAC addresses connected as downlinks from this topology member
+- `esilaglinks` (List of String) Switch MAC addresses connected through ESI-LAG from this topology member
+- `evpn_id` (Number) Topology identifier number for this EVPN switch member
+- `mac` (String) Switch MAC address used to identify the topology member
+- `model` (String) Switch model for this topology member
+- `router_id` (String) Routing identifier used by this switch for EVPN routing
+- `site_id` (String) Associated site for this EVPN topology switch
+- `suggested_downlinks` (List of String) Builder-suggested downlink switch MAC addresses
+- `suggested_esilaglinks` (List of String) Builder-suggested ESI-LAG switch MAC addresses
+- `suggested_uplinks` (List of String) Builder-suggested uplink switch MAC addresses
+- `uplinks` (List of String) Switch MAC addresses connected as uplinks from this topology member
 
 
 <a id="nestedatt--evpn_options"></a>

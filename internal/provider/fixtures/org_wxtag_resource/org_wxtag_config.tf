@@ -1,6 +1,3 @@
-# Comprehensive Org WxTag Resource Test Configuration
-# This fixture tests all major fields of the OrgWxtag resource
-
 name      = "Comprehensive_WxTag_Test"
 type      = "match"
 match     = "client_mac"
@@ -18,5 +15,17 @@ specs = [
     protocol   = "udp"
     port_range = "53"
     subnets    = ["192.168.1.0/24"]
+  }
+]
+
+␞
+name = "wxtag_gbp_resource"
+type = "gbp_resource"
+gbp_tags = [100, 200, 65535]
+specs = [
+  {
+    protocol   = "tcp"
+    port_range = "443"
+    subnets    = ["10.10.0.0/16"]
   }
 ]

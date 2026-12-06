@@ -38,6 +38,9 @@ func authTerraformToSdk(plan AuthValue) *models.WlanAuth {
 	if plan.AnticlogThreshold.ValueInt64Pointer() != nil {
 		data.AnticlogThreshold = models.ToPointer(int(plan.AnticlogThreshold.ValueInt64()))
 	}
+	if plan.DisableGtkRekey.ValueBoolPointer() != nil {
+		data.DisableGtkRekey = plan.DisableGtkRekey.ValueBoolPointer()
+	}
 	if plan.EapReauth.ValueBoolPointer() != nil {
 		data.EapReauth = plan.EapReauth.ValueBoolPointer()
 	}

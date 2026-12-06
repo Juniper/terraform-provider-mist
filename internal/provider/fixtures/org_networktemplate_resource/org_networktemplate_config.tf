@@ -1,5 +1,5 @@
 
-  name   = "test-networktemplate"
+  name   = "test-networktemplate-tmp"
 
   acl_policies = [
     {
@@ -95,6 +95,7 @@
       via        = "192.168.1.1"
       metric     = 100
       preference = 10
+      tag        = 100
       discard    = false
       no_resolve = false
       next_qualified = {
@@ -147,6 +148,7 @@
       multicast = {
         enabled      = true
         igmp_version = "3"
+        disable_pim  = "true"
       }
     }
     "guest" = {
@@ -276,6 +278,7 @@
       mac_auth_preferred     = true
       mac_auth_protocol      = "eap-md5"
       reauth_interval        = 3600
+      keep_session_for_idle_client = true
       allow_dhcpd            = false
       allow_multiple_supplicants = false
       bypass_auth_when_server_down = true
@@ -315,6 +318,7 @@
       networks     = ["lan", "guest", "management"]
       native_vlan_id = "1"
       voip_network = "voip"
+      mcast_router_link = true
     }
     "dot1x_trunk" = {
       mode                    = "trunk"
@@ -324,7 +328,7 @@
       dynamic_vlan_networks  = ["dynamic_vlan1"]
       networks               = ["lan", "guest"]
       enable_qos             = true
-      reauth_interval        = 7200
+      reauth_interval        = "0"
       allow_multiple_supplicants = true
       guest_network          = "guest"
       server_fail_network    = "quarantine"
@@ -356,6 +360,7 @@
     coa_port               = "3799"
     fast_dot1x_timers      = true
     network                = "management"
+    no_resolve_radius_hostname = true
     source_ip              = "192.168.1.10"
     acct_servers = [
       {
@@ -474,6 +479,10 @@
             ],
             community = [
               "my_com"
+            ],
+            tag = [
+              100,
+              200
             ]
           },
           actions = {
@@ -709,6 +718,7 @@
         match_value  = "access"
         match_name_offset = 10
         default_port_usage = "access"
+        aoscx_internal_vlan_range = "3500-3700"
         additional_config_cmds = ["set vlans guest vlan-id 200"]
         ip_config = {
           network = "management"
@@ -781,6 +791,7 @@
     config_revert_timer    = 10
     dhcp_option_fqdn       = true
     disable_oob_down_alarm = false
+    enable_hw_resource_monitor = true
     fips_enabled           = false
     mxedge_proxy_host      = "proxy.example.com"
     mxedge_proxy_port      = "8080"

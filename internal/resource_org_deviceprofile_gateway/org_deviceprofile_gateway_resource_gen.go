@@ -1914,6 +1914,11 @@ func OrgDeviceprofileGatewayResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "Interface IPv6 Address (i.e. \"2001:db8::123\") or a Variable (i.e. \"{{myvar}}\")",
 									MarkdownDescription: "Interface IPv6 Address (i.e. \"2001:db8::123\") or a Variable (i.e. \"{{myvar}}\")",
 								},
+								"mnha_vip": schema.StringAttribute{
+									Optional:            true,
+									Description:         "For SRX MNHA only. Virtual IP address shared by the two nodes on this interface",
+									MarkdownDescription: "For SRX MNHA only. Virtual IP address shared by the two nodes on this interface",
+								},
 								"netmask": schema.StringAttribute{
 									Optional:            true,
 									Description:         "Used only if `subnet` is not specified in `networks`. Interface Netmask (i.e. \"/24\") or a Variable (i.e. \"{{myvar}}\")",
@@ -2083,13 +2088,14 @@ func OrgDeviceprofileGatewayResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"usage": schema.StringAttribute{
 							Required:            true,
-							Description:         "Logical usage assigned to the port. enum: `ha_control`, `ha_data`, `lan`, `wan`.",
-							MarkdownDescription: "Logical usage assigned to the port. enum: `ha_control`, `ha_data`, `lan`, `wan`.",
+							Description:         "Logical usage assigned to the port. `ha_link` is the MNHA link port. enum: `ha_control`, `ha_data`, `ha_link`, `lan`, `wan`.",
+							MarkdownDescription: "Logical usage assigned to the port. `ha_link` is the MNHA link port. enum: `ha_control`, `ha_data`, `ha_link`, `lan`, `wan`.",
 							Validators: []validator.String{
 								stringvalidator.OneOf(
 									"",
 									"ha_control",
 									"ha_data",
+									"ha_link",
 									"lan",
 									"wan",
 								),
@@ -24797,6 +24803,24 @@ func (t PortIpConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 			fmt.Sprintf(`ip6 expected to be basetypes.StringValue, was: %T`, ip6Attribute))
 	}
 
+	mnhaVipAttribute, ok := attributes["mnha_vip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mnha_vip is missing from object`)
+
+		return nil, diags
+	}
+
+	mnhaVipVal, ok := mnhaVipAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mnha_vip expected to be basetypes.StringValue, was: %T`, mnhaVipAttribute))
+	}
+
 	netmaskAttribute, ok := attributes["netmask"]
 
 	if !ok {
@@ -24952,6 +24976,7 @@ func (t PortIpConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 		Gateway6:         gateway6Val,
 		Ip:               ipVal,
 		Ip6:              ip6Val,
+		MnhaVip:          mnhaVipVal,
 		Netmask:          netmaskVal,
 		Netmask6:         netmask6Val,
 		Network:          networkVal,
@@ -25135,6 +25160,24 @@ func NewPortIpConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 			fmt.Sprintf(`ip6 expected to be basetypes.StringValue, was: %T`, ip6Attribute))
 	}
 
+	mnhaVipAttribute, ok := attributes["mnha_vip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mnha_vip is missing from object`)
+
+		return NewPortIpConfigValueUnknown(), diags
+	}
+
+	mnhaVipVal, ok := mnhaVipAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mnha_vip expected to be basetypes.StringValue, was: %T`, mnhaVipAttribute))
+	}
+
 	netmaskAttribute, ok := attributes["netmask"]
 
 	if !ok {
@@ -25290,6 +25333,7 @@ func NewPortIpConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 		Gateway6:         gateway6Val,
 		Ip:               ipVal,
 		Ip6:              ip6Val,
+		MnhaVip:          mnhaVipVal,
 		Netmask:          netmaskVal,
 		Netmask6:         netmask6Val,
 		Network:          networkVal,
@@ -25376,6 +25420,7 @@ type PortIpConfigValue struct {
 	Gateway6         basetypes.StringValue `tfsdk:"gateway6"`
 	Ip               basetypes.StringValue `tfsdk:"ip"`
 	Ip6              basetypes.StringValue `tfsdk:"ip6"`
+	MnhaVip          basetypes.StringValue `tfsdk:"mnha_vip"`
 	Netmask          basetypes.StringValue `tfsdk:"netmask"`
 	Netmask6         basetypes.StringValue `tfsdk:"netmask6"`
 	Network          basetypes.StringValue `tfsdk:"network"`
@@ -25388,7 +25433,7 @@ type PortIpConfigValue struct {
 }
 
 func (v PortIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 14)
+	attrTypes := make(map[string]tftypes.Type, 15)
 
 	var val tftypes.Value
 	var err error
@@ -25403,6 +25448,7 @@ func (v PortIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 	attrTypes["gateway6"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["ip"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["ip6"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["mnha_vip"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["netmask"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["netmask6"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
@@ -25416,7 +25462,7 @@ func (v PortIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 14)
+		vals := make(map[string]tftypes.Value, 15)
 
 		val, err = v.Dns.ToTerraformValue(ctx)
 
@@ -25465,6 +25511,14 @@ func (v PortIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 		}
 
 		vals["ip6"] = val
+
+		val, err = v.MnhaVip.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["mnha_vip"] = val
 
 		val, err = v.Netmask.ToTerraformValue(ctx)
 
@@ -25583,6 +25637,7 @@ func (v PortIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 			"gateway6":       basetypes.StringType{},
 			"ip":             basetypes.StringType{},
 			"ip6":            basetypes.StringType{},
+			"mnha_vip":       basetypes.StringType{},
 			"netmask":        basetypes.StringType{},
 			"netmask6":       basetypes.StringType{},
 			"network":        basetypes.StringType{},
@@ -25618,6 +25673,7 @@ func (v PortIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 			"gateway6":       basetypes.StringType{},
 			"ip":             basetypes.StringType{},
 			"ip6":            basetypes.StringType{},
+			"mnha_vip":       basetypes.StringType{},
 			"netmask":        basetypes.StringType{},
 			"netmask6":       basetypes.StringType{},
 			"network":        basetypes.StringType{},
@@ -25640,6 +25696,7 @@ func (v PortIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 		"gateway6":       basetypes.StringType{},
 		"ip":             basetypes.StringType{},
 		"ip6":            basetypes.StringType{},
+		"mnha_vip":       basetypes.StringType{},
 		"netmask":        basetypes.StringType{},
 		"netmask6":       basetypes.StringType{},
 		"network":        basetypes.StringType{},
@@ -25667,6 +25724,7 @@ func (v PortIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 			"gateway6":       v.Gateway6,
 			"ip":             v.Ip,
 			"ip6":            v.Ip6,
+			"mnha_vip":       v.MnhaVip,
 			"netmask":        v.Netmask,
 			"netmask6":       v.Netmask6,
 			"network":        v.Network,
@@ -25716,6 +25774,10 @@ func (v PortIpConfigValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.Ip6.Equal(other.Ip6) {
+		return false
+	}
+
+	if !v.MnhaVip.Equal(other.MnhaVip) {
 		return false
 	}
 
@@ -25774,6 +25836,7 @@ func (v PortIpConfigValue) AttributeTypes(ctx context.Context) map[string]attr.T
 		"gateway6":       basetypes.StringType{},
 		"ip":             basetypes.StringType{},
 		"ip6":            basetypes.StringType{},
+		"mnha_vip":       basetypes.StringType{},
 		"netmask":        basetypes.StringType{},
 		"netmask6":       basetypes.StringType{},
 		"network":        basetypes.StringType{},

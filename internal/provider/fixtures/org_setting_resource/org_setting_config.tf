@@ -211,7 +211,7 @@
       }
     ]
     wan_speedtest {
-      disabled    = false
+      disabled    = true
       time_of_day = "02:00"
     }
   }

@@ -3,6 +3,8 @@ package resource_device_switch
 import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
+	mistutils "github.com/Juniper/terraform-provider-mist/internal/commons/utils"
+
 	"github.com/tmunzer/mistapi-go/mistapi/models"
 )
 
@@ -37,6 +39,9 @@ func NetworksTerraformToSdk(d basetypes.MapValue) map[string]models.SwitchNetwor
 		if !netPlan.Multicast.IsNull() && !netPlan.Multicast.IsUnknown() {
 			attrs := netPlan.Multicast.Attributes()
 			mc := models.SwitchNetworkMulticast{}
+			if v, ok := attrs["disable_pim"].(basetypes.StringValue); ok && !v.IsNull() && !v.IsUnknown() {
+				mc.DisablePim = models.ToPointer(mistutils.SwitchNetworkMulticastDisablePimFromString(v.ValueString()))
+			}
 			if v, ok := attrs["enabled"].(basetypes.BoolValue); ok && !v.IsNull() && !v.IsUnknown() {
 				mc.Enabled = v.ValueBoolPointer()
 			}

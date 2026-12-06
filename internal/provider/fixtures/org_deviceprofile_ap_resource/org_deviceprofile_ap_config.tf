@@ -3,6 +3,7 @@
   aeroscout {
     enabled = true
     host = "aeroscout.example.com"
+    locate_ble = true
     locate_connected = true
     port = 1144
   }
@@ -37,7 +38,7 @@
     type = "imagotag"
     host = "esl.example.com"
     port = 443
-    channel = 37
+    channel = 5
     verify_cert = true
     vlan_id = 1
   }
@@ -46,6 +47,10 @@
     ip = "192.168.1.10"
     netmask = "255.255.255.0"
     gateway = "192.168.1.1"
+    type6 = "static"
+    ip6 = "2001:db8::10"
+    netmask6 = "/64"
+    gateway6 = "2001:db8::1"
     dns = ["8.8.8.8", "8.8.4.4"]
     dns_suffix = ["example.com", "local"]
     mtu = 1500
@@ -211,6 +216,10 @@
     channel         = 15
     extended_pan_id = "0xabcdef1234567890"
     pan_id          = "0x1234"
+    power_mode      = "custom"
+    power           = 10
+    type            = "vostio"
+    vostio_network_id = "1001"
   }
   mqtt_config = {
     enabled       = true

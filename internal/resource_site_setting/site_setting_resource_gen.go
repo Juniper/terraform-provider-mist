@@ -1351,6 +1351,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"mist_nac_user_role_source": schema.StringAttribute{
 						Optional:            true,
+						Computed:            true,
 						Description:         "Source of the Mist NAC user role sent to Juniper SRX gateways. enum: `idp_role`, `radius_group`, `none`",
 						MarkdownDescription: "Source of the Mist NAC user role sent to Juniper SRX gateways. enum: `idp_role`, `radius_group`, `none`",
 						Validators: []validator.String{
@@ -1361,6 +1362,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 								"none",
 							),
 						},
+						Default: stringdefault.StaticString("idp_role"),
 					},
 					"send_mist_nac_user_info": schema.BoolAttribute{
 						Optional:            true,
@@ -1535,6 +1537,88 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 				Optional:            true,
 				Description:         "AI assistant settings for Marvis at the site",
 				MarkdownDescription: "AI assistant settings for Marvis at the site",
+			},
+			"mnha_config": schema.SingleNestedAttribute{
+				Attributes: map[string]schema.Attribute{
+					"enabled": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Whether MNHA mode is enabled",
+						MarkdownDescription: "Whether MNHA mode is enabled",
+					},
+					"icl": schema.SingleNestedAttribute{
+						Attributes: map[string]schema.Attribute{
+							"back_to_back": schema.BoolAttribute{
+								Optional:            true,
+								Description:         "Whether the ICL is directly wired between the two nodes",
+								MarkdownDescription: "Whether the ICL is directly wired between the two nodes",
+							},
+							"encrypted": schema.BoolAttribute{
+								Optional:            true,
+								Description:         "Whether the ICL is encrypted (IPsec)",
+								MarkdownDescription: "Whether the ICL is encrypted (IPsec)",
+							},
+						},
+						CustomType: IclType{
+							ObjectType: types.ObjectType{
+								AttrTypes: IclValue{}.AttributeTypes(ctx),
+							},
+						},
+						Optional:            true,
+						Description:         "Inter-Chassis Link (ICL) settings between the two MNHA nodes",
+						MarkdownDescription: "Inter-Chassis Link (ICL) settings between the two MNHA nodes",
+					},
+					"node_macs": schema.ListAttribute{
+						ElementType:         types.StringType,
+						Optional:            true,
+						Description:         "Cluster membership, positional. Index 0 is `node0`, index 1 is `node1`",
+						MarkdownDescription: "Cluster membership, positional. Index 0 is `node0`, index 1 is `node1`",
+						Validators: []validator.List{
+							listvalidator.SizeBetween(2, 2),
+						},
+					},
+					"redundancy_groups": schema.MapNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"primary_node": schema.StringAttribute{
+									Optional:            true,
+									Description:         "Node that is primary for this redundancy group. enum: `node0`, `node1`.",
+									MarkdownDescription: "Node that is primary for this redundancy group. enum: `node0`, `node1`.",
+									Validators: []validator.String{
+										stringvalidator.OneOf(
+											"",
+											"node0",
+											"node1",
+										),
+									},
+								},
+								"probe_host": schema.StringAttribute{
+									Optional:            true,
+									Description:         "SRG activeness-probe destination IP, the same for all nodes. Defaults to the port's gateway. The source IP is automatically the node loopback router-id",
+									MarkdownDescription: "SRG activeness-probe destination IP, the same for all nodes. Defaults to the port's gateway. The source IP is automatically the node loopback router-id",
+								},
+							},
+							CustomType: RedundancyGroupsType{
+								ObjectType: types.ObjectType{
+									AttrTypes: RedundancyGroupsValue{}.AttributeTypes(ctx),
+								},
+							},
+						},
+						Optional:            true,
+						Description:         "Redundancy groups (SRGs) overrides, keyed by the redundancy group number. Override-only: by default the primary node derives from the group number (odd -> `node0`, even -> `node1`, mirroring the chassis cluster RG1-node0/RG2-node1 convention, so active/active is SRG1 on `node0` and SRG2 on `node1`). Only list a group to override the default primary node or to set its shared `probe_host`",
+						MarkdownDescription: "Redundancy groups (SRGs) overrides, keyed by the redundancy group number. Override-only: by default the primary node derives from the group number (odd -> `node0`, even -> `node1`, mirroring the chassis cluster RG1-node0/RG2-node1 convention, so active/active is SRG1 on `node0` and SRG2 on `node1`). Only list a group to override the default primary node or to set its shared `probe_host`",
+						Validators: []validator.Map{
+							mapvalidator.SizeAtLeast(1),
+						},
+					},
+				},
+				CustomType: MnhaConfigType{
+					ObjectType: types.ObjectType{
+						AttrTypes: MnhaConfigValue{}.AttributeTypes(ctx),
+					},
+				},
+				Optional:            true,
+				Description:         "Multi-Node HA (MNHA) settings for SRX devices at the site, shared and inherited by both node device objects",
+				MarkdownDescription: "Multi-Node HA (MNHA) settings for SRX devices at the site, shared and inherited by both node device objects",
 			},
 			"mxedge_mgmt": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
@@ -1763,7 +1847,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Tunnel peer clusters used by APs for this site Mist Tunnel",
 					},
 					"created_time": schema.Float64Attribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Timestamp when the site Mist Tunnel configuration was created",
 						MarkdownDescription: "Timestamp when the site Mist Tunnel configuration was created",
 					},
@@ -1773,7 +1857,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Whether site Mist Tunnel tunneling is enabled",
 					},
 					"for_site": schema.BoolAttribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Whether this Mist Tunnel configuration is scoped to a site",
 						MarkdownDescription: "Whether this Mist Tunnel configuration is scoped to a site",
 					},
@@ -1804,12 +1888,12 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Tunnel peer hostnames or IP addresses reachable from APs",
 					},
 					"id": schema.StringAttribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Unique value identifying the site Mist Tunnel configuration",
 						MarkdownDescription: "Unique value identifying the site Mist Tunnel configuration",
 					},
 					"modified_time": schema.Float64Attribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Timestamp when the site Mist Tunnel configuration was last modified",
 						MarkdownDescription: "Timestamp when the site Mist Tunnel configuration was last modified",
 					},
@@ -1824,7 +1908,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						Default: int64default.StaticInt64(0),
 					},
 					"org_id": schema.StringAttribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Identifier of the org that owns the site Mist Tunnel configuration",
 						MarkdownDescription: "Identifier of the org that owns the site Mist Tunnel configuration",
 					},
@@ -1988,7 +2072,7 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "TLS-secured RADIUS proxy settings for the site Mist Tunnel",
 					},
 					"site_id": schema.StringAttribute{
-						Optional:            true,
+						Computed:            true,
 						Description:         "Identifier of the site that owns this Mist Tunnel configuration",
 						MarkdownDescription: "Identifier of the site that owns this Mist Tunnel configuration",
 					},
@@ -2773,8 +2857,10 @@ func SiteSettingResourceSchema(ctx context.Context) schema.Schema {
 						Attributes: map[string]schema.Attribute{
 							"disabled": schema.BoolAttribute{
 								Optional:            true,
+								Computed:            true,
 								Description:         "Whether scheduled WAN speedtests are disabled. Defaults to `false` (enabled); set this to `true` to disable speedtests.",
 								MarkdownDescription: "Whether scheduled WAN speedtests are disabled. Defaults to `false` (enabled); set this to `true` to disable speedtests.",
+								Default:             booldefault.StaticBool(false),
 							},
 							"time_of_day": schema.StringAttribute{
 								Optional:            true,
@@ -3413,6 +3499,7 @@ type SiteSettingModel struct {
 	JuniperSrx                   JuniperSrxValue             `tfsdk:"juniper_srx"`
 	Led                          LedValue                    `tfsdk:"led"`
 	Marvis                       MarvisValue                 `tfsdk:"marvis"`
+	MnhaConfig                   MnhaConfigValue             `tfsdk:"mnha_config"`
 	MxedgeMgmt                   MxedgeMgmtValue             `tfsdk:"mxedge_mgmt"`
 	Mxtunnel                     MxtunnelValue               `tfsdk:"mxtunnel"`
 	Occupancy                    OccupancyValue              `tfsdk:"occupancy"`
@@ -19363,6 +19450,1348 @@ func (v AutoOperationsValue) AttributeTypes(ctx context.Context) map[string]attr
 		"gateway_non_compliant":                        basetypes.BoolType{},
 		"switch_misconfigured_port":                    basetypes.BoolType{},
 		"switch_port_stuck":                            basetypes.BoolType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = MnhaConfigType{}
+
+type MnhaConfigType struct {
+	basetypes.ObjectType
+}
+
+func (t MnhaConfigType) Equal(o attr.Type) bool {
+	other, ok := o.(MnhaConfigType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t MnhaConfigType) String() string {
+	return "MnhaConfigType"
+}
+
+func (t MnhaConfigType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	enabledAttribute, ok := attributes["enabled"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enabled is missing from object`)
+
+		return nil, diags
+	}
+
+	enabledVal, ok := enabledAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
+	}
+
+	iclAttribute, ok := attributes["icl"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`icl is missing from object`)
+
+		return nil, diags
+	}
+
+	iclVal, ok := iclAttribute.(basetypes.ObjectValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`icl expected to be basetypes.ObjectValue, was: %T`, iclAttribute))
+	}
+
+	nodeMacsAttribute, ok := attributes["node_macs"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`node_macs is missing from object`)
+
+		return nil, diags
+	}
+
+	nodeMacsVal, ok := nodeMacsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`node_macs expected to be basetypes.ListValue, was: %T`, nodeMacsAttribute))
+	}
+
+	redundancyGroupsAttribute, ok := attributes["redundancy_groups"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`redundancy_groups is missing from object`)
+
+		return nil, diags
+	}
+
+	redundancyGroupsVal, ok := redundancyGroupsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`redundancy_groups expected to be basetypes.MapValue, was: %T`, redundancyGroupsAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return MnhaConfigValue{
+		Enabled:          enabledVal,
+		Icl:              iclVal,
+		NodeMacs:         nodeMacsVal,
+		RedundancyGroups: redundancyGroupsVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewMnhaConfigValueNull() MnhaConfigValue {
+	return MnhaConfigValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewMnhaConfigValueUnknown() MnhaConfigValue {
+	return MnhaConfigValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewMnhaConfigValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (MnhaConfigValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing MnhaConfigValue Attribute Value",
+				"While creating a MnhaConfigValue value, a missing attribute value was detected. "+
+					"A MnhaConfigValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("MnhaConfigValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid MnhaConfigValue Attribute Type",
+				"While creating a MnhaConfigValue value, an invalid attribute value was detected. "+
+					"A MnhaConfigValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("MnhaConfigValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("MnhaConfigValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra MnhaConfigValue Attribute Value",
+				"While creating a MnhaConfigValue value, an extra attribute value was detected. "+
+					"A MnhaConfigValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra MnhaConfigValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	enabledAttribute, ok := attributes["enabled"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enabled is missing from object`)
+
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	enabledVal, ok := enabledAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
+	}
+
+	iclAttribute, ok := attributes["icl"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`icl is missing from object`)
+
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	iclVal, ok := iclAttribute.(basetypes.ObjectValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`icl expected to be basetypes.ObjectValue, was: %T`, iclAttribute))
+	}
+
+	nodeMacsAttribute, ok := attributes["node_macs"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`node_macs is missing from object`)
+
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	nodeMacsVal, ok := nodeMacsAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`node_macs expected to be basetypes.ListValue, was: %T`, nodeMacsAttribute))
+	}
+
+	redundancyGroupsAttribute, ok := attributes["redundancy_groups"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`redundancy_groups is missing from object`)
+
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	redundancyGroupsVal, ok := redundancyGroupsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`redundancy_groups expected to be basetypes.MapValue, was: %T`, redundancyGroupsAttribute))
+	}
+
+	if diags.HasError() {
+		return NewMnhaConfigValueUnknown(), diags
+	}
+
+	return MnhaConfigValue{
+		Enabled:          enabledVal,
+		Icl:              iclVal,
+		NodeMacs:         nodeMacsVal,
+		RedundancyGroups: redundancyGroupsVal,
+		state:            attr.ValueStateKnown,
+	}, diags
+}
+
+func NewMnhaConfigValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) MnhaConfigValue {
+	object, diags := NewMnhaConfigValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewMnhaConfigValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t MnhaConfigType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewMnhaConfigValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewMnhaConfigValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewMnhaConfigValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewMnhaConfigValueMust(MnhaConfigValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t MnhaConfigType) ValueType(ctx context.Context) attr.Value {
+	return MnhaConfigValue{}
+}
+
+var _ basetypes.ObjectValuable = MnhaConfigValue{}
+
+type MnhaConfigValue struct {
+	Enabled          basetypes.BoolValue   `tfsdk:"enabled"`
+	Icl              basetypes.ObjectValue `tfsdk:"icl"`
+	NodeMacs         basetypes.ListValue   `tfsdk:"node_macs"`
+	RedundancyGroups basetypes.MapValue    `tfsdk:"redundancy_groups"`
+	state            attr.ValueState
+}
+
+func (v MnhaConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 4)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["icl"] = basetypes.ObjectType{
+		AttrTypes: IclValue{}.AttributeTypes(ctx),
+	}.TerraformType(ctx)
+	attrTypes["node_macs"] = basetypes.ListType{
+		ElemType: types.StringType,
+	}.TerraformType(ctx)
+	attrTypes["redundancy_groups"] = basetypes.MapType{
+		ElemType: RedundancyGroupsValue{}.Type(ctx),
+	}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 4)
+
+		val, err = v.Enabled.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["enabled"] = val
+
+		val, err = v.Icl.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["icl"] = val
+
+		val, err = v.NodeMacs.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["node_macs"] = val
+
+		val, err = v.RedundancyGroups.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["redundancy_groups"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v MnhaConfigValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v MnhaConfigValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v MnhaConfigValue) String() string {
+	return "MnhaConfigValue"
+}
+
+func (v MnhaConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	var icl basetypes.ObjectValue
+
+	if v.Icl.IsNull() {
+		icl = types.ObjectNull(
+			IclValue{}.AttributeTypes(ctx),
+		)
+	}
+
+	if v.Icl.IsUnknown() {
+		icl = types.ObjectUnknown(
+			IclValue{}.AttributeTypes(ctx),
+		)
+	}
+
+	if !v.Icl.IsNull() && !v.Icl.IsUnknown() {
+		icl = types.ObjectValueMust(
+			IclValue{}.AttributeTypes(ctx),
+			v.Icl.Attributes(),
+		)
+	}
+
+	redundancyGroups := types.MapValueMust(
+		RedundancyGroupsType{
+			basetypes.ObjectType{
+				AttrTypes: RedundancyGroupsValue{}.AttributeTypes(ctx),
+			},
+		},
+		v.RedundancyGroups.Elements(),
+	)
+
+	if v.RedundancyGroups.IsNull() {
+		redundancyGroups = types.MapNull(
+			RedundancyGroupsType{
+				basetypes.ObjectType{
+					AttrTypes: RedundancyGroupsValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
+	if v.RedundancyGroups.IsUnknown() {
+		redundancyGroups = types.MapUnknown(
+			RedundancyGroupsType{
+				basetypes.ObjectType{
+					AttrTypes: RedundancyGroupsValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
+	var nodeMacsVal basetypes.ListValue
+	switch {
+	case v.NodeMacs.IsUnknown():
+		nodeMacsVal = types.ListUnknown(types.StringType)
+	case v.NodeMacs.IsNull():
+		nodeMacsVal = types.ListNull(types.StringType)
+	default:
+		var d diag.Diagnostics
+		nodeMacsVal, d = types.ListValue(types.StringType, v.NodeMacs.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"enabled": basetypes.BoolType{},
+			"icl": basetypes.ObjectType{
+				AttrTypes: IclValue{}.AttributeTypes(ctx),
+			},
+			"node_macs": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"redundancy_groups": basetypes.MapType{
+				ElemType: RedundancyGroupsValue{}.Type(ctx),
+			},
+		}), diags
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"enabled": basetypes.BoolType{},
+		"icl": basetypes.ObjectType{
+			AttrTypes: IclValue{}.AttributeTypes(ctx),
+		},
+		"node_macs": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"redundancy_groups": basetypes.MapType{
+			ElemType: RedundancyGroupsValue{}.Type(ctx),
+		},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"enabled":           v.Enabled,
+			"icl":               icl,
+			"node_macs":         nodeMacsVal,
+			"redundancy_groups": redundancyGroups,
+		})
+
+	return objVal, diags
+}
+
+func (v MnhaConfigValue) Equal(o attr.Value) bool {
+	other, ok := o.(MnhaConfigValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Enabled.Equal(other.Enabled) {
+		return false
+	}
+
+	if !v.Icl.Equal(other.Icl) {
+		return false
+	}
+
+	if !v.NodeMacs.Equal(other.NodeMacs) {
+		return false
+	}
+
+	if !v.RedundancyGroups.Equal(other.RedundancyGroups) {
+		return false
+	}
+
+	return true
+}
+
+func (v MnhaConfigValue) Type(ctx context.Context) attr.Type {
+	return MnhaConfigType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v MnhaConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"enabled": basetypes.BoolType{},
+		"icl": basetypes.ObjectType{
+			AttrTypes: IclValue{}.AttributeTypes(ctx),
+		},
+		"node_macs": basetypes.ListType{
+			ElemType: types.StringType,
+		},
+		"redundancy_groups": basetypes.MapType{
+			ElemType: RedundancyGroupsValue{}.Type(ctx),
+		},
+	}
+}
+
+var _ basetypes.ObjectTypable = IclType{}
+
+type IclType struct {
+	basetypes.ObjectType
+}
+
+func (t IclType) Equal(o attr.Type) bool {
+	other, ok := o.(IclType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t IclType) String() string {
+	return "IclType"
+}
+
+func (t IclType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	backToBackAttribute, ok := attributes["back_to_back"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`back_to_back is missing from object`)
+
+		return nil, diags
+	}
+
+	backToBackVal, ok := backToBackAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`back_to_back expected to be basetypes.BoolValue, was: %T`, backToBackAttribute))
+	}
+
+	encryptedAttribute, ok := attributes["encrypted"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`encrypted is missing from object`)
+
+		return nil, diags
+	}
+
+	encryptedVal, ok := encryptedAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`encrypted expected to be basetypes.BoolValue, was: %T`, encryptedAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return IclValue{
+		BackToBack: backToBackVal,
+		Encrypted:  encryptedVal,
+		state:      attr.ValueStateKnown,
+	}, diags
+}
+
+func NewIclValueNull() IclValue {
+	return IclValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewIclValueUnknown() IclValue {
+	return IclValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewIclValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (IclValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing IclValue Attribute Value",
+				"While creating a IclValue value, a missing attribute value was detected. "+
+					"A IclValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("IclValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid IclValue Attribute Type",
+				"While creating a IclValue value, an invalid attribute value was detected. "+
+					"A IclValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("IclValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("IclValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra IclValue Attribute Value",
+				"While creating a IclValue value, an extra attribute value was detected. "+
+					"A IclValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra IclValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewIclValueUnknown(), diags
+	}
+
+	backToBackAttribute, ok := attributes["back_to_back"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`back_to_back is missing from object`)
+
+		return NewIclValueUnknown(), diags
+	}
+
+	backToBackVal, ok := backToBackAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`back_to_back expected to be basetypes.BoolValue, was: %T`, backToBackAttribute))
+	}
+
+	encryptedAttribute, ok := attributes["encrypted"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`encrypted is missing from object`)
+
+		return NewIclValueUnknown(), diags
+	}
+
+	encryptedVal, ok := encryptedAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`encrypted expected to be basetypes.BoolValue, was: %T`, encryptedAttribute))
+	}
+
+	if diags.HasError() {
+		return NewIclValueUnknown(), diags
+	}
+
+	return IclValue{
+		BackToBack: backToBackVal,
+		Encrypted:  encryptedVal,
+		state:      attr.ValueStateKnown,
+	}, diags
+}
+
+func NewIclValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) IclValue {
+	object, diags := NewIclValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewIclValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t IclType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewIclValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewIclValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewIclValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewIclValueMust(IclValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t IclType) ValueType(ctx context.Context) attr.Value {
+	return IclValue{}
+}
+
+var _ basetypes.ObjectValuable = IclValue{}
+
+type IclValue struct {
+	BackToBack basetypes.BoolValue `tfsdk:"back_to_back"`
+	Encrypted  basetypes.BoolValue `tfsdk:"encrypted"`
+	state      attr.ValueState
+}
+
+func (v IclValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["back_to_back"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["encrypted"] = basetypes.BoolType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.BackToBack.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["back_to_back"] = val
+
+		val, err = v.Encrypted.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["encrypted"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v IclValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v IclValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v IclValue) String() string {
+	return "IclValue"
+}
+
+func (v IclValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"back_to_back": basetypes.BoolType{},
+		"encrypted":    basetypes.BoolType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"back_to_back": v.BackToBack,
+			"encrypted":    v.Encrypted,
+		})
+
+	return objVal, diags
+}
+
+func (v IclValue) Equal(o attr.Value) bool {
+	other, ok := o.(IclValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.BackToBack.Equal(other.BackToBack) {
+		return false
+	}
+
+	if !v.Encrypted.Equal(other.Encrypted) {
+		return false
+	}
+
+	return true
+}
+
+func (v IclValue) Type(ctx context.Context) attr.Type {
+	return IclType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v IclValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"back_to_back": basetypes.BoolType{},
+		"encrypted":    basetypes.BoolType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = RedundancyGroupsType{}
+
+type RedundancyGroupsType struct {
+	basetypes.ObjectType
+}
+
+func (t RedundancyGroupsType) Equal(o attr.Type) bool {
+	other, ok := o.(RedundancyGroupsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t RedundancyGroupsType) String() string {
+	return "RedundancyGroupsType"
+}
+
+func (t RedundancyGroupsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	primaryNodeAttribute, ok := attributes["primary_node"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`primary_node is missing from object`)
+
+		return nil, diags
+	}
+
+	primaryNodeVal, ok := primaryNodeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`primary_node expected to be basetypes.StringValue, was: %T`, primaryNodeAttribute))
+	}
+
+	probeHostAttribute, ok := attributes["probe_host"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`probe_host is missing from object`)
+
+		return nil, diags
+	}
+
+	probeHostVal, ok := probeHostAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`probe_host expected to be basetypes.StringValue, was: %T`, probeHostAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return RedundancyGroupsValue{
+		PrimaryNode: primaryNodeVal,
+		ProbeHost:   probeHostVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewRedundancyGroupsValueNull() RedundancyGroupsValue {
+	return RedundancyGroupsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewRedundancyGroupsValueUnknown() RedundancyGroupsValue {
+	return RedundancyGroupsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewRedundancyGroupsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (RedundancyGroupsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing RedundancyGroupsValue Attribute Value",
+				"While creating a RedundancyGroupsValue value, a missing attribute value was detected. "+
+					"A RedundancyGroupsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("RedundancyGroupsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid RedundancyGroupsValue Attribute Type",
+				"While creating a RedundancyGroupsValue value, an invalid attribute value was detected. "+
+					"A RedundancyGroupsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("RedundancyGroupsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("RedundancyGroupsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra RedundancyGroupsValue Attribute Value",
+				"While creating a RedundancyGroupsValue value, an extra attribute value was detected. "+
+					"A RedundancyGroupsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra RedundancyGroupsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewRedundancyGroupsValueUnknown(), diags
+	}
+
+	primaryNodeAttribute, ok := attributes["primary_node"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`primary_node is missing from object`)
+
+		return NewRedundancyGroupsValueUnknown(), diags
+	}
+
+	primaryNodeVal, ok := primaryNodeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`primary_node expected to be basetypes.StringValue, was: %T`, primaryNodeAttribute))
+	}
+
+	probeHostAttribute, ok := attributes["probe_host"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`probe_host is missing from object`)
+
+		return NewRedundancyGroupsValueUnknown(), diags
+	}
+
+	probeHostVal, ok := probeHostAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`probe_host expected to be basetypes.StringValue, was: %T`, probeHostAttribute))
+	}
+
+	if diags.HasError() {
+		return NewRedundancyGroupsValueUnknown(), diags
+	}
+
+	return RedundancyGroupsValue{
+		PrimaryNode: primaryNodeVal,
+		ProbeHost:   probeHostVal,
+		state:       attr.ValueStateKnown,
+	}, diags
+}
+
+func NewRedundancyGroupsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) RedundancyGroupsValue {
+	object, diags := NewRedundancyGroupsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewRedundancyGroupsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t RedundancyGroupsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewRedundancyGroupsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewRedundancyGroupsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewRedundancyGroupsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewRedundancyGroupsValueMust(RedundancyGroupsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t RedundancyGroupsType) ValueType(ctx context.Context) attr.Value {
+	return RedundancyGroupsValue{}
+}
+
+var _ basetypes.ObjectValuable = RedundancyGroupsValue{}
+
+type RedundancyGroupsValue struct {
+	PrimaryNode basetypes.StringValue `tfsdk:"primary_node"`
+	ProbeHost   basetypes.StringValue `tfsdk:"probe_host"`
+	state       attr.ValueState
+}
+
+func (v RedundancyGroupsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 2)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["primary_node"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["probe_host"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 2)
+
+		val, err = v.PrimaryNode.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["primary_node"] = val
+
+		val, err = v.ProbeHost.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["probe_host"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v RedundancyGroupsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v RedundancyGroupsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v RedundancyGroupsValue) String() string {
+	return "RedundancyGroupsValue"
+}
+
+func (v RedundancyGroupsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"primary_node": basetypes.StringType{},
+		"probe_host":   basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"primary_node": v.PrimaryNode,
+			"probe_host":   v.ProbeHost,
+		})
+
+	return objVal, diags
+}
+
+func (v RedundancyGroupsValue) Equal(o attr.Value) bool {
+	other, ok := o.(RedundancyGroupsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.PrimaryNode.Equal(other.PrimaryNode) {
+		return false
+	}
+
+	if !v.ProbeHost.Equal(other.ProbeHost) {
+		return false
+	}
+
+	return true
+}
+
+func (v RedundancyGroupsValue) Type(ctx context.Context) attr.Type {
+	return RedundancyGroupsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v RedundancyGroupsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"primary_node": basetypes.StringType{},
+		"probe_host":   basetypes.StringType{},
 	}
 }
 

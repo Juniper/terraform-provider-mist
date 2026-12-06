@@ -7,6 +7,7 @@ type OrgGatewaytemplateModel struct {
 	DnsOverride             *bool                                             `hcl:"dns_override"`
 	DnsServers              []string                                          `hcl:"dns_servers"`
 	DnsSuffix               []string                                          `hcl:"dns_suffix"`
+	EnableZoneBasedPolicies *bool                                             `hcl:"enable_zone_based_policies"`
 	ExtraRoutes             map[string]OrgGatewaytemplateExtraRoutesValue     `hcl:"extra_routes"`
 	ExtraRoutes6            map[string]OrgGatewaytemplateExtraRoutes6Value    `hcl:"extra_routes6"`
 	GatewayMgmt             *OrgGatewaytemplateGatewayMgmtValue               `hcl:"gateway_mgmt"`
@@ -24,6 +25,7 @@ type OrgGatewaytemplateModel struct {
 	RouterId                *string                                           `hcl:"router_id"`
 	RoutingPolicies         map[string]OrgGatewaytemplateRoutingPoliciesValue `hcl:"routing_policies"`
 	ServicePolicies         []OrgGatewaytemplateServicePoliciesValue          `hcl:"service_policies"`
+	SnmpConfig              *OrgGatewaytemplateSnmpConfigValue                `hcl:"snmp_config"`
 	SsrAdditionalConfigCmds []string                                          `hcl:"ssr_additional_config_cmds"`
 	TunnelConfigs           map[string]OrgGatewaytemplateTunnelConfigsValue   `hcl:"tunnel_configs"`
 	TunnelProviderOptions   *OrgGatewaytemplateTunnelProviderOptionsValue     `hcl:"tunnel_provider_options"`
@@ -117,7 +119,20 @@ type OrgGatewaytemplateExtraRoutes6Value struct {
 }
 
 type OrgGatewaytemplateMnhaConfigValue struct {
-	Enabled *bool `cty:"enabled" hcl:"enabled"`
+	Enabled          *bool                                              `cty:"enabled" hcl:"enabled"`
+	Icl              *OrgGatewaytemplateIclValue                        `cty:"icl" hcl:"icl"`
+	NodeMacs         []string                                           `cty:"node_macs" hcl:"node_macs"`
+	RedundancyGroups map[string]OrgGatewaytemplateRedundancyGroupsValue `cty:"redundancy_groups" hcl:"redundancy_groups"`
+}
+
+type OrgGatewaytemplateIclValue struct {
+	BackToBack *bool `cty:"back_to_back" hcl:"back_to_back"`
+	Encrypted  *bool `cty:"encrypted" hcl:"encrypted"`
+}
+
+type OrgGatewaytemplateRedundancyGroupsValue struct {
+	PrimaryNode *string `cty:"primary_node" hcl:"primary_node"`
+	ProbeHost   *string `cty:"probe_host" hcl:"probe_host"`
 }
 
 type OrgGatewaytemplateGatewayMgmtValue struct {
@@ -391,6 +406,7 @@ type OrgGatewaytemplatePortIpConfigValue struct {
 	Gateway6         *string  `cty:"gateway6" hcl:"gateway6"`
 	Ip               *string  `cty:"ip" hcl:"ip"`
 	Ip6              *string  `cty:"ip6" hcl:"ip6"`
+	MnhaVip          *string  `cty:"mnha_vip" hcl:"mnha_vip"`
 	Netmask          *string  `cty:"netmask" hcl:"netmask"`
 	Netmask6         *string  `cty:"netmask6" hcl:"netmask6"`
 	Network          *string  `cty:"network" hcl:"network"`
@@ -715,4 +731,133 @@ type OrgGatewaytemplateVrfConfigValue struct {
 
 type OrgGatewaytemplateVrfInstancesValue struct {
 	Networks []string `cty:"networks" hcl:"networks"`
+}
+
+type OrgGatewaytemplateSnmpConfigValue struct {
+	ClientList   []OrgGatewaytemplateClientListValue `cty:"client_list" hcl:"client_list"`
+	Contact      *string                             `cty:"contact" hcl:"contact"`
+	Description  *string                             `cty:"description" hcl:"description"`
+	Enabled      *bool                               `cty:"enabled" hcl:"enabled"`
+	EngineId     *string                             `cty:"engine_id" hcl:"engine_id"`
+	EngineIdType *string                             `cty:"engine_id_type" hcl:"engine_id_type"`
+	Location     *string                             `cty:"location" hcl:"location"`
+	Name         *string                             `cty:"name" hcl:"name"`
+	Network      *string                             `cty:"network" hcl:"network"`
+	TrapGroups   []OrgGatewaytemplateTrapGroupsValue `cty:"trap_groups" hcl:"trap_groups"`
+	V2cConfig    []OrgGatewaytemplateV2cConfigValue  `cty:"v2c_config" hcl:"v2c_config"`
+	V3Config     *OrgGatewaytemplateV3ConfigValue    `cty:"v3_config" hcl:"v3_config"`
+	Views        []OrgGatewaytemplateViewsValue      `cty:"views" hcl:"views"`
+}
+
+type OrgGatewaytemplateClientListValue struct {
+	ClientListName *string  `cty:"client_list_name" hcl:"client_list_name"`
+	Clients        []string `cty:"clients" hcl:"clients"`
+}
+
+type OrgGatewaytemplateTrapGroupsValue struct {
+	Categories []string `cty:"categories" hcl:"categories"`
+	GroupName  *string  `cty:"group_name" hcl:"group_name"`
+	Targets    []string `cty:"targets" hcl:"targets"`
+	Version    *string  `cty:"version" hcl:"version"`
+}
+
+type OrgGatewaytemplateV2cConfigValue struct {
+	Authorization  *string `cty:"authorization" hcl:"authorization"`
+	ClientListName *string `cty:"client_list_name" hcl:"client_list_name"`
+	CommunityName  *string `cty:"community_name" hcl:"community_name"`
+	View           *string `cty:"view" hcl:"view"`
+}
+
+type OrgGatewaytemplateV3ConfigValue struct {
+	Notify           []OrgGatewaytemplateNotifyValue           `cty:"notify" hcl:"notify"`
+	NotifyFilter     []OrgGatewaytemplateNotifyFilterValue     `cty:"notify_filter" hcl:"notify_filter"`
+	TargetAddress    []OrgGatewaytemplateTargetAddressValue    `cty:"target_address" hcl:"target_address"`
+	TargetParameters []OrgGatewaytemplateTargetParametersValue `cty:"target_parameters" hcl:"target_parameters"`
+	Usm              []OrgGatewaytemplateUsmValue              `cty:"usm" hcl:"usm"`
+	Vacm             *OrgGatewaytemplateVacmValue              `cty:"vacm" hcl:"vacm"`
+}
+
+type OrgGatewaytemplateNotifyValue struct {
+	Name       *string `cty:"name" hcl:"name"`
+	Tag        *string `cty:"tag" hcl:"tag"`
+	NotifyType *string `cty:"type" hcl:"type"`
+}
+
+type OrgGatewaytemplateNotifyFilterValue struct {
+	Categories     []string                                `cty:"categories" hcl:"categories"`
+	ProfileName    *string                                 `cty:"profile_name" hcl:"profile_name"`
+	Snmpv3Contents []OrgGatewaytemplateSnmpv3ContentsValue `cty:"contents" hcl:"contents"`
+}
+
+type OrgGatewaytemplateSnmpv3ContentsValue struct {
+	Include *bool   `cty:"include" hcl:"include"`
+	Oid     *string `cty:"oid" hcl:"oid"`
+}
+
+type OrgGatewaytemplateTargetAddressValue struct {
+	Address           *string `cty:"address" hcl:"address"`
+	AddressMask       *string `cty:"address_mask" hcl:"address_mask"`
+	Port              *string `cty:"port" hcl:"port"`
+	TagList           *string `cty:"tag_list" hcl:"tag_list"`
+	TargetAddressName *string `cty:"target_address_name" hcl:"target_address_name"`
+	TargetParameters  *string `cty:"target_parameters" hcl:"target_parameters"`
+}
+
+type OrgGatewaytemplateTargetParametersValue struct {
+	MessageProcessingModel *string `cty:"message_processing_model" hcl:"message_processing_model"`
+	Name                   *string `cty:"name" hcl:"name"`
+	NotifyFilter           *string `cty:"notify_filter" hcl:"notify_filter"`
+	SecurityLevel          *string `cty:"security_level" hcl:"security_level"`
+	SecurityModel          *string `cty:"security_model" hcl:"security_model"`
+	SecurityName           *string `cty:"security_name" hcl:"security_name"`
+}
+
+type OrgGatewaytemplateUsmValue struct {
+	EngineType     *string                              `cty:"engine_type" hcl:"engine_type"`
+	RemoteEngineId *string                              `cty:"remote_engine_id" hcl:"remote_engine_id"`
+	Snmpv3Users    []OrgGatewaytemplateSnmpv3UsersValue `cty:"users" hcl:"users"`
+}
+
+type OrgGatewaytemplateSnmpv3UsersValue struct {
+	AuthenticationPassword *string `cty:"authentication_password" hcl:"authentication_password"`
+	AuthenticationType     *string `cty:"authentication_type" hcl:"authentication_type"`
+	EncryptionPassword     *string `cty:"encryption_password" hcl:"encryption_password"`
+	EncryptionType         *string `cty:"encryption_type" hcl:"encryption_type"`
+	Name                   *string `cty:"name" hcl:"name"`
+}
+
+type OrgGatewaytemplateVacmValue struct {
+	Access          []OrgGatewaytemplateAccessValue         `cty:"access" hcl:"access"`
+	SecurityToGroup *OrgGatewaytemplateSecurityToGroupValue `cty:"security_to_group" hcl:"security_to_group"`
+}
+
+type OrgGatewaytemplateAccessValue struct {
+	GroupName  *string                             `cty:"group_name" hcl:"group_name"`
+	PrefixList []OrgGatewaytemplatePrefixListValue `cty:"prefix_list" hcl:"prefix_list"`
+}
+
+type OrgGatewaytemplatePrefixListValue struct {
+	ContextPrefix  *string `cty:"context_prefix" hcl:"context_prefix"`
+	NotifyView     *string `cty:"notify_view" hcl:"notify_view"`
+	ReadView       *string `cty:"read_view" hcl:"read_view"`
+	SecurityLevel  *string `cty:"security_level" hcl:"security_level"`
+	SecurityModel  *string `cty:"security_model" hcl:"security_model"`
+	PrefixListType *string `cty:"type" hcl:"type"`
+	WriteView      *string `cty:"write_view" hcl:"write_view"`
+}
+
+type OrgGatewaytemplateSecurityToGroupValue struct {
+	SecurityModel     *string                                    `cty:"security_model" hcl:"security_model"`
+	Snmpv3VacmContent []OrgGatewaytemplateSnmpv3VacmContentValue `cty:"content" hcl:"content"`
+}
+
+type OrgGatewaytemplateSnmpv3VacmContentValue struct {
+	Group        *string `cty:"group" hcl:"group"`
+	SecurityName *string `cty:"security_name" hcl:"security_name"`
+}
+
+type OrgGatewaytemplateViewsValue struct {
+	Include  *bool   `cty:"include" hcl:"include"`
+	Oid      *string `cty:"oid" hcl:"oid"`
+	ViewName *string `cty:"view_name" hcl:"view_name"`
 }

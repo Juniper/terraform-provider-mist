@@ -295,6 +295,7 @@
         gateway6 = "2001:db8::1"
         ip = "192.168.1.10"
         ip6 = "2001:db8::10"
+        mnha_vip = "192.168.1.11"
         netmask = "/24"
         netmask6 = "/64"
         network = "wan"
@@ -339,6 +340,9 @@
         ips = ["8.8.8.8"]
         probe_profile = "broadband"
       }
+    },
+    "ge-0/0/5" = {
+      usage = "ha_link"
     },
     "ge-0/0/1" = {
       usage = "lan"

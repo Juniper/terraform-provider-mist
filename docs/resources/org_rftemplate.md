@@ -82,7 +82,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 2.4 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 2.4 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 2.4 GHz radio. enum: `0`, `20`, `40`.
 - `channels` (List of Number) Allowed channel list for the 2.4 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -99,7 +99,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -116,7 +116,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -133,7 +133,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 6 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 6 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 6 GHz radio. enum: `0`, `20`, `40`, `80`, `160`.
 - `channels` (List of Number) Allowed channel list for the 6 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -165,7 +165,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 2.4 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 2.4 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 2.4 GHz radio. enum: `0`, `20`, `40`.
 - `channels` (List of Number) Allowed channel list for the 2.4 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -182,7 +182,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -199,7 +199,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio
@@ -216,7 +216,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 6 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 6 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 6 GHz radio. enum: `0`, `20`, `40`, `80`, `160`.
 - `channels` (List of Number) Allowed channel list for the 6 GHz radio; null or an empty array uses automatic selection
 - `disabled` (Boolean) Whether to disable the radio

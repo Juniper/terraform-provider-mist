@@ -53,6 +53,7 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceAp) (DeviceApModel, 
 	var usbConfig = NewUsbConfigValueNull()
 	var uwbConfig = NewUwbConfigValueNull()
 	var vars = types.MapNull(types.StringType)
+	var vostio = NewVostioValueNull()
 	var zigbeeConfig = NewZigbeeConfigValueNull()
 	var x types.Float64
 	var y types.Float64
@@ -176,6 +177,9 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceAp) (DeviceApModel, 
 	if data.Vars != nil {
 		vars = varsSdkToTerraform(ctx, &diags, data.Vars)
 	}
+	if data.Vostio != nil {
+		vostio = vostioSdkToTerraform(ctx, &diags, data.Vostio)
+	}
 	if data.ZigbeeConfig != nil {
 		zigbeeConfig = zigbeeConfigSdkToTerraform(ctx, &diags, data.ZigbeeConfig)
 	}
@@ -237,6 +241,7 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceAp) (DeviceApModel, 
 	state.UsbConfig = usbConfig
 	state.UwbConfig = uwbConfig
 	state.Vars = vars
+	state.Vostio = vostio
 	state.ZigbeeConfig = zigbeeConfig
 	state.X = x
 	state.Y = y

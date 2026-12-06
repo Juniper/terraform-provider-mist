@@ -2,6 +2,52 @@
   device_id = "00000000-0000-0000-1000-5c5b35000032"
   name      = "test-switch-comprehensive"
   additional_config_cmds = ["set system host-name switch1", "set system domain-name example.com"]
+  aoscx_internal_vlan_range = "3500-3700"
+  extra_routes = {
+    "10.50.0.0/16" = {
+      via        = "10.100.0.254"
+      metric     = 10
+      preference = 20
+      no_resolve = true
+      tag        = 100
+    }
+  }
+  oob_ip_config = {
+    type                      = "static"
+    ip                        = "10.255.255.10"
+    netmask                   = "255.255.255.0"
+    gateway                   = "10.255.255.254"
+    network                   = "mgmt"
+    use_mgmt_vrf              = true
+    use_mgmt_vrf_for_host_out = true
+    node1 = {
+      type                      = "static"
+      ip                        = "10.255.255.11"
+      netmask                   = "255.255.255.0"
+      gateway                   = "10.255.255.254"
+      network                   = "mgmt"
+      use_mgmt_vrf              = true
+      use_mgmt_vrf_for_host_out = true
+    }
+  }
+  radius_config = {
+    auth_servers = [
+      {
+        host   = "192.168.1.210"
+        port   = "1812"
+        secret = "radius-config-secret-1"
+      }
+    ]
+    no_resolve_radius_hostname = true
+  }
+  vrf_config = {
+    enabled = true
+    vrfs = {
+      "corp_vrf" = {
+        loopback_ip = "10.100.255.1"
+      }
+    }
+  }
   bgp_config = {
     "bgp_config_1" = {
       type                 = "internal"
@@ -225,6 +271,7 @@
       speed            = "1g"
       stp_disable      = true
       stp_required     = false
+      mcast_router_link = true
       rules = [
         {
           description = "VLAN-based trunk rule"
@@ -233,6 +280,13 @@
           usage = "trunk"
         }
       ]
+    }
+    "dot1x_port" = {
+      mode                         = "access"
+      port_network                 = "lan"
+      port_auth                    = "dot1x"
+      reauth_interval              = "0"
+      keep_session_for_idle_client = true
     }
   }
 
@@ -252,6 +306,10 @@
             ],
             community = [
               "my_com"
+            ],
+            tag = [
+              100,
+              200
             ]
           },
           actions = {
@@ -368,6 +426,7 @@
       multicast = {
         enabled      = true
         igmp_version = "2"
+        disable_pim  = "true"
       }
     }
     "iot" = {
@@ -410,6 +469,7 @@
     }
   }
   switch_mgmt = {
+    enable_hw_resource_monitor = true
     radius = {
       enabled               = true
       network               = "mgmt"

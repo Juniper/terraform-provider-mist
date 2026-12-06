@@ -252,6 +252,9 @@ func switchMgmtTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d Sw
 		if d.DisableOobDownAlarm.ValueBoolPointer() != nil {
 			data.DisableOobDownAlarm = d.DisableOobDownAlarm.ValueBoolPointer()
 		}
+		if d.EnableHwResourceMonitor.ValueBoolPointer() != nil {
+			data.EnableHwResourceMonitor = d.EnableHwResourceMonitor.ValueBoolPointer()
+		}
 		if d.FipsEnabled.ValueBoolPointer() != nil {
 			data.FipsEnabled = d.FipsEnabled.ValueBoolPointer()
 		}

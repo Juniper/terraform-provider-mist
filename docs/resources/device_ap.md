@@ -50,7 +50,7 @@ resource "mist_device_ap" "ap_one" {
 - `ip_config` (Attributes) Management IP addressing settings for this access point (see [below for nested schema](#nestedatt--ip_config))
 - `lacp_config` (Attributes) Link aggregation settings for supported AP Ethernet uplinks (see [below for nested schema](#nestedatt--lacp_config))
 - `led` (Attributes) Indicator light behavior settings for this access point (see [below for nested schema](#nestedatt--led))
-- `locked` (Boolean) Whether this map is considered locked down
+- `locked` (Boolean) Whether this AP is considered locked (placement / orientation has been vetted)
 - `map_id` (String) Map where the device belongs to
 - `mesh` (Attributes) Wireless mesh role and band settings for this access point (see [below for nested schema](#nestedatt--mesh))
 - `mqtt_config` (Attributes) MQTT broker publishing settings for this access point (see [below for nested schema](#nestedatt--mqtt_config))
@@ -65,6 +65,7 @@ resource "mist_device_ap" "ap_one" {
 - `usb_config` (Attributes) Legacy USB integration settings for this access point (see [below for nested schema](#nestedatt--usb_config))
 - `uwb_config` (Attributes) UWB RTLS / OMLOX asset-visibility settings; overrides the device profile and site-level `uwb_config` (see [below for nested schema](#nestedatt--uwb_config))
 - `vars` (Map of String) Variable values that override site variables for this access point
+- `vostio` (Attributes) Vostio (ASSA ABLOY) ZigBee network credentials. Only relevant when `zigbee_config.type`==`vostio` (see [below for nested schema](#nestedatt--vostio))
 - `x` (Number) Horizontal map position of the AP, in pixels
 - `y` (Number) Vertical map position of the AP, in pixels
 - `zigbee_config` (Attributes) Zigbee radio and network settings for this access point (see [below for nested schema](#nestedatt--zigbee_config))
@@ -87,6 +88,7 @@ Optional:
 
 - `enabled` (Boolean) Whether to enable aeroscout config
 - `host` (String) Required if enabled, aeroscout server host
+- `locate_ble` (Boolean) Optional. Whether to forward BLE advertisements to the AES server for location calculation. Only Securitas Healthcare / AeroScout manufacturer data (company-id 935) is forwarded. Default is false
 - `locate_connected` (Boolean) Whether to enable the feature to allow wireless clients data received and sent to AES server for location calculation
 - `port` (Number) Optional if enabled, Aeroscout server port. Defaults to 1144
 
@@ -170,13 +172,13 @@ Optional:
 Optional:
 
 - `cacert` (String) Only if `type`==`imagotag` or `type`==`native`
-- `channel` (Number) Only if `type`==`imagotag` or `type`==`native`
+- `channel` (Number) Only if `type`==`imagotag` or `type`==`native`. Channel selection, 0-10, not needed by default, required for manual channel override only
 - `enabled` (Boolean) usb_config is ignored if esl_config enabled
 - `host` (String) Only if `type`==`imagotag` or `type`==`native`
-- `port` (Number) Only if `type`==`imagotag` or `type`==`native`
-- `type` (String) ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`.
+- `port` (Number) Only if `type`==`imagotag` or `type`==`native`. Defaults to 0
+- `type` (String) ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`, `vusion`.
 - `verify_cert` (Boolean) Only if `type`==`imagotag` or `type`==`native`
-- `vlan_id` (Number) Only if `type`==`solum` or `type`==`hanshow`
+- `vlan_id` (Number) Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`
 
 
 <a id="nestedatt--ip_config"></a>
@@ -395,7 +397,7 @@ Optional:
 - `ant_gain_24` (Number) Antenna gain for 2.4G - for models with external antenna only
 - `ant_gain_5` (Number) Antenna gain for 5G - for models with external antenna only
 - `ant_gain_6` (Number) Antenna gain for 6G - for models with external antenna only
-- `antenna_mode` (String) Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `antenna_select` (String) Internal or external antenna selection for AP models with selectable antennas. enum: ``, `external`, `internal`.
 - `band_24` (Attributes) 2.4 GHz radio settings for this access point (see [below for nested schema](#nestedatt--radio_config--band_24))
 - `band_24_usage` (String) Radio usage mode for the 2.4 GHz-capable radio. enum: `24`, `5`, `6`, `auto`.
@@ -414,7 +416,7 @@ Optional:
 
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 2.4 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 2.4 GHz radio
-- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 2.4 GHz radio. enum: `0`, `20`, `40`.
 - `channel` (Number) For Device. (primary) channel for the band, 0 means using the Site Setting
 - `channels` (List of Number) Allowed channel list for the 2.4 GHz radio; null or an empty array uses automatic selection
@@ -433,7 +435,7 @@ Optional:
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
 - `antenna_beam_pattern` (String) Beam pattern used by the 5 GHz radio antenna. enum: `narrow`, `medium`, `wide`.
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channel` (Number) For Device. (primary) channel for the band, 0 means using the Site Setting
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
@@ -452,7 +454,7 @@ Optional:
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 5 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 5 GHz radio
 - `antenna_beam_pattern` (String) Beam pattern used by the 5 GHz radio antenna. enum: `narrow`, `medium`, `wide`.
-- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 5 GHz radio. enum: `0`, `20`, `40`, `80`.
 - `channel` (Number) For Device. (primary) channel for the band, 0 means using the Site Setting
 - `channels` (List of Number) Allowed channel list for the 5 GHz radio; null or an empty array uses automatic selection
@@ -471,7 +473,7 @@ Optional:
 - `allow_rrm_disable` (Boolean) Whether RRM may disable the 6 GHz radio when optimizing RF settings
 - `ant_gain` (Number) External antenna gain for the 6 GHz radio
 - `antenna_beam_pattern` (String) Beam pattern used by the 6 GHz radio antenna. enum: `narrow`, `medium`, `wide`.
-- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.
+- `antenna_mode` (String) Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.
 - `bandwidth` (Number) Channel width configured for the 6 GHz radio. enum: `0`, `20`, `40`, `80`, `160`.
 - `channel` (Number) For Device. (primary) channel for the band, 0 means using the Site Setting
 - `channels` (List of Number) Allowed channel list for the 6 GHz radio; null or an empty array uses automatic selection
@@ -499,13 +501,13 @@ Optional:
 Optional:
 
 - `cacert` (String) Only if `type`==`imagotag`. CA certificate used to validate the Imagotag service certificate
-- `channel` (Number) Only if `type`==`imagotag`, channel selection, not needed by default, required for manual channel override only
+- `channel` (Number) Only if `type`==`imagotag`, channel selection, 0-10, not needed by default, required for manual channel override only
 - `enabled` (Boolean) Whether to enable any usb config
 - `host` (String) Only if `type`==`imagotag`. Imagotag service host or IP address contacted by the AP
 - `port` (Number) Only if `type`==`imagotag`. TCP port used to reach the Imagotag service
-- `type` (String) USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`.
+- `type` (String) USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`, `vusion`.
 - `verify_cert` (Boolean) Only if `type`==`imagotag`, whether to turn on SSL verification
-- `vlan_id` (Number) Only if `type`==`solum` or `type`==`hanshow`
+- `vlan_id` (Number) Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`
 
 
 <a id="nestedatt--uwb_config"></a>
@@ -520,6 +522,26 @@ Optional:
 - `type` (String) UWB integration type. enum: `zigpos`
 
 
+<a id="nestedatt--vostio"></a>
+### Nested Schema for `vostio`
+
+Optional:
+
+- `networks` (Attributes Map) Vostio networks keyed by network_id (netId), unique per building (1 site to N networks) (see [below for nested schema](#nestedatt--vostio--networks))
+
+<a id="nestedatt--vostio--networks"></a>
+### Nested Schema for `vostio.networks`
+
+Optional:
+
+- `broker_endpoint` (String) Vostio MQTT broker endpoint
+- `client_cert` (String) Network certificate (mTLS client certificate)
+- `client_key` (String, Sensitive) Network key (mTLS client key). Secret, write-only
+- `name` (String) Human label for the building/network
+- `port` (Number) MQTT/mTLS broker port
+
+
+
 <a id="nestedatt--zigbee_config"></a>
 ### Nested Schema for `zigbee_config`
 
@@ -530,6 +552,10 @@ Optional:
 - `enabled` (Boolean) Whether to enable Zigbee on this AP
 - `extended_pan_id` (String) Extended PAN ID in hex string format; only applicable when `pan_id` is also specified
 - `pan_id` (String) PAN ID in hex string format; if not specified, assigned automatically
+- `power` (Number) Zigbee transmit power. Only if `power_mode`==`custom`
+- `power_mode` (String) Zigbee transmit power mode. enum: `custom`, `default`.
+- `type` (String) Zigbee integration type. enum: `visionline` (default), `vostio`.
+- `vostio_network_id` (String) If `type`==`vostio`, which `vostio.networks` entry (netId) this AP belongs to
 
 
 

@@ -10,7 +10,7 @@ scanning_enabled    = true
 band_24 {
   allow_rrm_disable = true
   ant_gain          = 2
-  antenna_mode      = "1x1"
+  antenna_mode      = "1x4"
   bandwidth         = 20
   channels          = [1, 6, 11]
   disabled          = true

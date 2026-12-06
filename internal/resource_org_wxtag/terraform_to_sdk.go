@@ -14,6 +14,12 @@ func TerraformToSdk(plan *OrgWxtagModel) (*models.WxlanTag, diag.Diagnostics) {
 	unset := make(map[string]interface{})
 	data := models.WxlanTag{}
 
+	if !plan.GbpTags.IsNull() && !plan.GbpTags.IsUnknown() {
+		data.GbpTags = mistutils.ListOfIntTerraformToSdk(plan.GbpTags)
+	} else {
+		unset["-gbp_tags"] = ""
+	}
+
 	if !plan.Mac.IsNull() && !plan.Mac.IsUnknown() {
 		data.Mac = models.NewOptional(models.ToPointer(plan.Mac.ValueString()))
 	} else {

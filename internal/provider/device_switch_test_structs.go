@@ -1,54 +1,55 @@
 package provider
 
 type DeviceSwitchModel struct {
-	AclPolicies           []DeviceSwitchAclPoliciesValue                  `hcl:"acl_policies"`
-	AclTags               map[string]DeviceSwitchAclTagsValue             `hcl:"acl_tags"`
-	AdditionalConfigCmds  []string                                        `hcl:"additional_config_cmds"`
-	BgpConfig             map[string]DeviceSwitchBgpConfigValue           `hcl:"bgp_config"`
-	DefaultPortUsage      *string                                         `hcl:"default_port_usage"`
-	DeviceId              string                                          `hcl:"device_id"`
-	DhcpSnooping          *DeviceSwitchDhcpSnoopingValue                  `hcl:"dhcp_snooping"`
-	DhcpdConfig           *DeviceSwitchDhcpdConfigValue                   `hcl:"dhcpd_config"`
-	DisableAutoConfig     *bool                                           `hcl:"disable_auto_config"`
-	DnsServers            []string                                        `hcl:"dns_servers"`
-	DnsSuffix             []string                                        `hcl:"dns_suffix"`
-	ExtraRoutes           map[string]DeviceSwitchExtraRoutesValue         `hcl:"extra_routes"`
-	ExtraRoutes6          map[string]DeviceSwitchExtraRoutes6Value        `hcl:"extra_routes6"`
-	IpConfig              *DeviceSwitchIpConfigValue                      `hcl:"ip_config"`
-	LocalPortConfig       map[string]DeviceSwitchLocalPortConfigValue     `hcl:"local_port_config"`
-	Managed               *bool                                           `hcl:"managed"`
-	MapId                 *string                                         `hcl:"map_id"`
-	MistConfigured        *bool                                           `hcl:"mist_configured"`
-	MistNac               *DeviceSwitchMistNacValue                       `hcl:"mist_nac"`
-	Name                  string                                          `hcl:"name"`
-	Networks              map[string]DeviceSwitchNetworksValue            `hcl:"networks"`
-	Notes                 *string                                         `hcl:"notes"`
-	NtpServers            []string                                        `hcl:"ntp_servers"`
-	OobIpConfig           *DeviceSwitchOobIpConfigValue                   `hcl:"oob_ip_config"`
-	OspfAreas             map[string]DeviceSwitchOspfAreasValue           `hcl:"ospf_areas"`
-	OspfConfig            *DeviceSwitchOspfConfigValue                    `hcl:"ospf_config"`
-	OtherIpConfigs        map[string]DeviceSwitchOtherIpConfigsValue      `hcl:"other_ip_configs"`
-	PortConfig            map[string]DeviceSwitchPortConfigValue          `hcl:"port_config"`
-	PortConfigOverwrite   map[string]DeviceSwitchPortConfigOverwriteValue `hcl:"port_config_overwrite"`
-	PortMirroring         map[string]DeviceSwitchPortMirroringValue       `hcl:"port_mirroring"`
-	PortUsages            map[string]DeviceSwitchPortUsagesValue          `hcl:"port_usages"`
-	RadiusConfig          *DeviceSwitchRadiusConfigValue                  `hcl:"radius_config"`
-	RemoteSyslog          *DeviceSwitchRemoteSyslogValue                  `hcl:"remote_syslog"`
-	Role                  *string                                         `hcl:"role"`
-	RouterId              *string                                         `hcl:"router_id"`
-	RoutingPolicies       map[string]DeviceSwitchRoutingPoliciesValue     `hcl:"routing_policies"`
-	SiteId                string                                          `hcl:"site_id"`
-	SnmpConfig            *DeviceSwitchSnmpConfigValue                    `hcl:"snmp_config"`
-	StpConfig             *DeviceSwitchStpConfigValue                     `hcl:"stp_config"`
-	SwitchMgmt            *DeviceSwitchSwitchMgmtValue                    `hcl:"switch_mgmt"`
-	UseRouterIdAsSourceIp *bool                                           `hcl:"use_router_id_as_source_ip"`
-	Vars                  map[string]string                               `hcl:"vars"`
-	VirtualChassis        *DeviceSwitchVirtualChassisValue                `hcl:"virtual_chassis"`
-	VrfConfig             *DeviceSwitchVrfConfigValue                     `hcl:"vrf_config"`
-	VrfInstances          map[string]DeviceSwitchVrfInstancesValue        `hcl:"vrf_instances"`
-	VrrpConfig            *DeviceSwitchVrrpConfigValue                    `hcl:"vrrp_config"`
-	X                     *float64                                        `hcl:"x"`
-	Y                     *float64                                        `hcl:"y"`
+	AclPolicies            []DeviceSwitchAclPoliciesValue                  `hcl:"acl_policies"`
+	AclTags                map[string]DeviceSwitchAclTagsValue             `hcl:"acl_tags"`
+	AdditionalConfigCmds   []string                                        `hcl:"additional_config_cmds"`
+	AoscxInternalVlanRange *string                                         `hcl:"aoscx_internal_vlan_range"`
+	BgpConfig              map[string]DeviceSwitchBgpConfigValue           `hcl:"bgp_config"`
+	DefaultPortUsage       *string                                         `hcl:"default_port_usage"`
+	DeviceId               string                                          `hcl:"device_id"`
+	DhcpSnooping           *DeviceSwitchDhcpSnoopingValue                  `hcl:"dhcp_snooping"`
+	DhcpdConfig            *DeviceSwitchDhcpdConfigValue                   `hcl:"dhcpd_config"`
+	DisableAutoConfig      *bool                                           `hcl:"disable_auto_config"`
+	DnsServers             []string                                        `hcl:"dns_servers"`
+	DnsSuffix              []string                                        `hcl:"dns_suffix"`
+	ExtraRoutes            map[string]DeviceSwitchExtraRoutesValue         `hcl:"extra_routes"`
+	ExtraRoutes6           map[string]DeviceSwitchExtraRoutes6Value        `hcl:"extra_routes6"`
+	IpConfig               *DeviceSwitchIpConfigValue                      `hcl:"ip_config"`
+	LocalPortConfig        map[string]DeviceSwitchLocalPortConfigValue     `hcl:"local_port_config"`
+	Managed                *bool                                           `hcl:"managed"`
+	MapId                  *string                                         `hcl:"map_id"`
+	MistConfigured         *bool                                           `hcl:"mist_configured"`
+	MistNac                *DeviceSwitchMistNacValue                       `hcl:"mist_nac"`
+	Name                   string                                          `hcl:"name"`
+	Networks               map[string]DeviceSwitchNetworksValue            `hcl:"networks"`
+	Notes                  *string                                         `hcl:"notes"`
+	NtpServers             []string                                        `hcl:"ntp_servers"`
+	OobIpConfig            *DeviceSwitchOobIpConfigValue                   `hcl:"oob_ip_config"`
+	OspfAreas              map[string]DeviceSwitchOspfAreasValue           `hcl:"ospf_areas"`
+	OspfConfig             *DeviceSwitchOspfConfigValue                    `hcl:"ospf_config"`
+	OtherIpConfigs         map[string]DeviceSwitchOtherIpConfigsValue      `hcl:"other_ip_configs"`
+	PortConfig             map[string]DeviceSwitchPortConfigValue          `hcl:"port_config"`
+	PortConfigOverwrite    map[string]DeviceSwitchPortConfigOverwriteValue `hcl:"port_config_overwrite"`
+	PortMirroring          map[string]DeviceSwitchPortMirroringValue       `hcl:"port_mirroring"`
+	PortUsages             map[string]DeviceSwitchPortUsagesValue          `hcl:"port_usages"`
+	RadiusConfig           *DeviceSwitchRadiusConfigValue                  `hcl:"radius_config"`
+	RemoteSyslog           *DeviceSwitchRemoteSyslogValue                  `hcl:"remote_syslog"`
+	Role                   *string                                         `hcl:"role"`
+	RouterId               *string                                         `hcl:"router_id"`
+	RoutingPolicies        map[string]DeviceSwitchRoutingPoliciesValue     `hcl:"routing_policies"`
+	SiteId                 string                                          `hcl:"site_id"`
+	SnmpConfig             *DeviceSwitchSnmpConfigValue                    `hcl:"snmp_config"`
+	StpConfig              *DeviceSwitchStpConfigValue                     `hcl:"stp_config"`
+	SwitchMgmt             *DeviceSwitchSwitchMgmtValue                    `hcl:"switch_mgmt"`
+	UseRouterIdAsSourceIp  *bool                                           `hcl:"use_router_id_as_source_ip"`
+	Vars                   map[string]string                               `hcl:"vars"`
+	VirtualChassis         *DeviceSwitchVirtualChassisValue                `hcl:"virtual_chassis"`
+	VrfConfig              *DeviceSwitchVrfConfigValue                     `hcl:"vrf_config"`
+	VrfInstances           map[string]DeviceSwitchVrfInstancesValue        `hcl:"vrf_instances"`
+	VrrpConfig             *DeviceSwitchVrrpConfigValue                    `hcl:"vrrp_config"`
+	X                      *float64                                        `hcl:"x"`
+	Y                      *float64                                        `hcl:"y"`
 }
 
 type DeviceSwitchAclPoliciesValue struct {
@@ -154,6 +155,7 @@ type DeviceSwitchExtraRoutesValue struct {
 	NextQualified map[string]DeviceSwitchNextQualifiedValue `cty:"next_qualified" hcl:"next_qualified"`
 	NoResolve     *bool                                     `cty:"no_resolve" hcl:"no_resolve"`
 	Preference    *int64                                    `cty:"preference" hcl:"preference"`
+	Tag           *int64                                    `cty:"tag" hcl:"tag"`
 	Via           string                                    `cty:"via" hcl:"via"`
 }
 
@@ -247,16 +249,28 @@ type DeviceSwitchNetworksValue struct {
 }
 
 type DeviceSwitchMulticastValue struct {
+	DisablePim  *string `cty:"disable_pim" hcl:"disable_pim"`
 	Enabled     *bool   `cty:"enabled" hcl:"enabled"`
 	IgmpVersion *string `cty:"igmp_version" hcl:"igmp_version"`
 }
 
 type DeviceSwitchOobIpConfigValue struct {
+	Gateway              *string                 `cty:"gateway" hcl:"gateway"`
+	Ip                   *string                 `cty:"ip" hcl:"ip"`
+	Netmask              *string                 `cty:"netmask" hcl:"netmask"`
+	Network              *string                 `cty:"network" hcl:"network"`
+	Node1                *DeviceSwitchNode1Value `cty:"node1" hcl:"node1"`
+	OobIpConfigType      *string                 `cty:"type" hcl:"type"`
+	UseMgmtVrf           *bool                   `cty:"use_mgmt_vrf" hcl:"use_mgmt_vrf"`
+	UseMgmtVrfForHostOut *bool                   `cty:"use_mgmt_vrf_for_host_out" hcl:"use_mgmt_vrf_for_host_out"`
+}
+
+type DeviceSwitchNode1Value struct {
 	Gateway              *string `cty:"gateway" hcl:"gateway"`
 	Ip                   *string `cty:"ip" hcl:"ip"`
 	Netmask              *string `cty:"netmask" hcl:"netmask"`
 	Network              *string `cty:"network" hcl:"network"`
-	OobIpConfigType      *string `cty:"type" hcl:"type"`
+	Node1Type            *string `cty:"type" hcl:"type"`
 	UseMgmtVrf           *bool   `cty:"use_mgmt_vrf" hcl:"use_mgmt_vrf"`
 	UseMgmtVrfForHostOut *bool   `cty:"use_mgmt_vrf_for_host_out" hcl:"use_mgmt_vrf_for_host_out"`
 }
@@ -364,10 +378,12 @@ type DeviceSwitchPortUsagesValue struct {
 	GuestNetwork                             *string                        `cty:"guest_network" hcl:"guest_network"`
 	InterIsolationNetworkLink                *bool                          `cty:"inter_isolation_network_link" hcl:"inter_isolation_network_link"`
 	InterSwitchLink                          *bool                          `cty:"inter_switch_link" hcl:"inter_switch_link"`
+	KeepSessionForIdleClient                 *bool                          `cty:"keep_session_for_idle_client" hcl:"keep_session_for_idle_client"`
 	MacAuthOnly                              *bool                          `cty:"mac_auth_only" hcl:"mac_auth_only"`
 	MacAuthPreferred                         *bool                          `cty:"mac_auth_preferred" hcl:"mac_auth_preferred"`
 	MacAuthProtocol                          *string                        `cty:"mac_auth_protocol" hcl:"mac_auth_protocol"`
 	MacLimit                                 *string                        `cty:"mac_limit" hcl:"mac_limit"`
+	McastRouterLink                          *bool                          `cty:"mcast_router_link" hcl:"mcast_router_link"`
 	Mode                                     *string                        `cty:"mode" hcl:"mode"`
 	Mtu                                      *string                        `cty:"mtu" hcl:"mtu"`
 	Networks                                 []string                       `cty:"networks" hcl:"networks"`
@@ -405,18 +421,19 @@ type DeviceSwitchRulesValue struct {
 }
 
 type DeviceSwitchRadiusConfigValue struct {
-	AcctImmediateUpdate *bool                          `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
-	AcctInterimInterval *int64                         `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
-	AcctServers         []DeviceSwitchAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
-	AuthServerSelection *string                        `cty:"auth_server_selection" hcl:"auth_server_selection"`
-	AuthServers         []DeviceSwitchAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
-	AuthServersRetries  *int64                         `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
-	AuthServersTimeout  *int64                         `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
-	CoaEnabled          *bool                          `cty:"coa_enabled" hcl:"coa_enabled"`
-	CoaPort             *string                        `cty:"coa_port" hcl:"coa_port"`
-	FastDot1xTimers     *bool                          `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
-	Network             *string                        `cty:"network" hcl:"network"`
-	SourceIp            *string                        `cty:"source_ip" hcl:"source_ip"`
+	AcctImmediateUpdate     *bool                          `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
+	AcctInterimInterval     *int64                         `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
+	AcctServers             []DeviceSwitchAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
+	AuthServerSelection     *string                        `cty:"auth_server_selection" hcl:"auth_server_selection"`
+	AuthServers             []DeviceSwitchAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
+	AuthServersRetries      *int64                         `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
+	AuthServersTimeout      *int64                         `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
+	CoaEnabled              *bool                          `cty:"coa_enabled" hcl:"coa_enabled"`
+	CoaPort                 *string                        `cty:"coa_port" hcl:"coa_port"`
+	FastDot1xTimers         *bool                          `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
+	Network                 *string                        `cty:"network" hcl:"network"`
+	NoResolveRadiusHostname *bool                          `cty:"no_resolve_radius_hostname" hcl:"no_resolve_radius_hostname"`
+	SourceIp                *string                        `cty:"source_ip" hcl:"source_ip"`
 }
 
 type DeviceSwitchAcctServersValue struct {
@@ -514,6 +531,7 @@ type DeviceSwitchMatchingValue struct {
 	Community []string `cty:"community" hcl:"community"`
 	Prefix    []string `cty:"prefix" hcl:"prefix"`
 	Protocol  []string `cty:"protocol" hcl:"protocol"`
+	Tag       []int64  `cty:"tag" hcl:"tag"`
 }
 
 type DeviceSwitchRoutingPolicyTermActionsValue struct {
@@ -657,22 +675,23 @@ type DeviceSwitchStpConfigValue struct {
 }
 
 type DeviceSwitchSwitchMgmtValue struct {
-	ApAffinityThreshold   *int64                                    `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
-	CliBanner             *string                                   `cty:"cli_banner" hcl:"cli_banner"`
-	CliIdleTimeout        *int64                                    `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
-	ConfigRevertTimer     *int64                                    `cty:"config_revert_timer" hcl:"config_revert_timer"`
-	DhcpOptionFqdn        *bool                                     `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   *bool                                     `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
-	FipsEnabled           *bool                                     `cty:"fips_enabled" hcl:"fips_enabled"`
-	LocalAccounts         map[string]DeviceSwitchLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
-	MxedgeProxyHost       *string                                   `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
-	MxedgeProxyPort       *string                                   `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
-	ProtectRe             *DeviceSwitchProtectReValue               `cty:"protect_re" hcl:"protect_re"`
-	Radius                *DeviceSwitchRadiusValue                  `cty:"radius" hcl:"radius"`
-	RemoveExistingConfigs *bool                                     `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
-	RootPassword          *string                                   `cty:"root_password" hcl:"root_password"`
-	Tacacs                *DeviceSwitchTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
-	UseMxedgeProxy        *bool                                     `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
+	ApAffinityThreshold     *int64                                    `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
+	CliBanner               *string                                   `cty:"cli_banner" hcl:"cli_banner"`
+	CliIdleTimeout          *int64                                    `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
+	ConfigRevertTimer       *int64                                    `cty:"config_revert_timer" hcl:"config_revert_timer"`
+	DhcpOptionFqdn          *bool                                     `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     *bool                                     `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor *bool                                     `cty:"enable_hw_resource_monitor" hcl:"enable_hw_resource_monitor"`
+	FipsEnabled             *bool                                     `cty:"fips_enabled" hcl:"fips_enabled"`
+	LocalAccounts           map[string]DeviceSwitchLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
+	MxedgeProxyHost         *string                                   `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
+	MxedgeProxyPort         *string                                   `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
+	ProtectRe               *DeviceSwitchProtectReValue               `cty:"protect_re" hcl:"protect_re"`
+	Radius                  *DeviceSwitchRadiusValue                  `cty:"radius" hcl:"radius"`
+	RemoveExistingConfigs   *bool                                     `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
+	RootPassword            *string                                   `cty:"root_password" hcl:"root_password"`
+	Tacacs                  *DeviceSwitchTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
+	UseMxedgeProxy          *bool                                     `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
 }
 
 type DeviceSwitchLocalAccountsValue struct {
@@ -743,7 +762,12 @@ type DeviceSwitchMembersValue struct {
 }
 
 type DeviceSwitchVrfConfigValue struct {
-	Enabled *bool `cty:"enabled" hcl:"enabled"`
+	Enabled *bool                            `cty:"enabled" hcl:"enabled"`
+	Vrfs    map[string]DeviceSwitchVrfsValue `cty:"vrfs" hcl:"vrfs"`
+}
+
+type DeviceSwitchVrfsValue struct {
+	LoopbackIp *string `cty:"loopback_ip" hcl:"loopback_ip"`
 }
 
 type DeviceSwitchVrfInstancesValue struct {

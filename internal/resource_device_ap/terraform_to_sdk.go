@@ -203,6 +203,12 @@ func TerraformToSdk(ctx context.Context, plan *DeviceApModel) (models.MistDevice
 		unset["-vars"] = ""
 	}
 
+	if !plan.Vostio.IsNull() && !plan.Vostio.IsUnknown() {
+		data.Vostio = vostioTerraformToSdk(plan.Vostio)
+	} else {
+		unset["-vostio"] = ""
+	}
+
 	if !plan.ZigbeeConfig.IsNull() && !plan.ZigbeeConfig.IsUnknown() {
 		data.ZigbeeConfig = zigbeeConfigTerraformToSdk(plan.ZigbeeConfig)
 	} else {

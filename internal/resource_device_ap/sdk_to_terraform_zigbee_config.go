@@ -17,6 +17,10 @@ func zigbeeConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 	var enabled basetypes.BoolValue
 	var extendedPanId basetypes.StringValue
 	var panId basetypes.StringValue
+	var power basetypes.Int64Value
+	var powerMode basetypes.StringValue
+	var zigbeeConfigType basetypes.StringValue
+	var vostioNetworkId basetypes.StringValue
 
 	if d.AllowJoin != nil {
 		allowJoin = types.StringValue(string(*d.AllowJoin))
@@ -34,12 +38,29 @@ func zigbeeConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 		panId = types.StringValue(*d.PanId.Value())
 	}
 
+	if d.Power != nil {
+		power = types.Int64Value(int64(*d.Power))
+	}
+	if d.PowerMode != nil {
+		powerMode = types.StringValue(string(*d.PowerMode))
+	}
+	if d.Type != nil {
+		zigbeeConfigType = types.StringValue(string(*d.Type))
+	}
+	if d.VostioNetworkId != nil {
+		vostioNetworkId = types.StringValue(*d.VostioNetworkId)
+	}
+
 	dataMapValue := map[string]attr.Value{
-		"allow_join":      allowJoin,
-		"channel":         channel,
-		"enabled":         enabled,
-		"extended_pan_id": extendedPanId,
-		"pan_id":          panId,
+		"allow_join":        allowJoin,
+		"channel":           channel,
+		"enabled":           enabled,
+		"extended_pan_id":   extendedPanId,
+		"pan_id":            panId,
+		"power":             power,
+		"power_mode":        powerMode,
+		"type":              zigbeeConfigType,
+		"vostio_network_id": vostioNetworkId,
 	}
 	data, e := NewZigbeeConfigValue(ZigbeeConfigValue{}.AttributeTypes(ctx), dataMapValue)
 	diags.Append(e...)
@@ -64,6 +85,19 @@ func zigbeeConfigTerraformToSdk(d ZigbeeConfigValue) *models.ApZigbee {
 	}
 	if d.PanId.ValueStringPointer() != nil {
 		data.PanId = models.NewOptional(d.PanId.ValueStringPointer())
+	}
+
+	if d.Power.ValueInt64Pointer() != nil {
+		data.Power = models.ToPointer(int(d.Power.ValueInt64()))
+	}
+	if d.PowerMode.ValueStringPointer() != nil {
+		data.PowerMode = models.ToPointer(models.ApZigbeePowerModeEnum(d.PowerMode.ValueString()))
+	}
+	if d.ZigbeeConfigType.ValueStringPointer() != nil {
+		data.Type = models.ToPointer(models.ApZigbeeTypeEnum(d.ZigbeeConfigType.ValueString()))
+	}
+	if d.VostioNetworkId.ValueStringPointer() != nil {
+		data.VostioNetworkId = d.VostioNetworkId.ValueStringPointer()
 	}
 
 	return &data

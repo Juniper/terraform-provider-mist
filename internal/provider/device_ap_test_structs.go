@@ -35,6 +35,7 @@ type DeviceApModel struct {
 	UsbConfig        *DeviceApUsbConfigValue            `hcl:"usb_config"`
 	UwbConfig        *DeviceApUwbConfigValue            `hcl:"uwb_config"`
 	Vars             map[string]string                  `hcl:"vars"`
+	Vostio           *DeviceApVostioValue               `hcl:"vostio"`
 	X                *float64                           `hcl:"x"`
 	Y                *float64                           `hcl:"y"`
 	ZigbeeConfig     *DeviceApZigbeeConfigValue         `hcl:"zigbee_config"`
@@ -43,6 +44,7 @@ type DeviceApModel struct {
 type DeviceApAeroscoutValue struct {
 	Enabled         *bool   `cty:"enabled" hcl:"enabled"`
 	Host            *string `cty:"host" hcl:"host"`
+	LocateBle       *bool   `cty:"locate_ble" hcl:"locate_ble"`
 	LocateConnected *bool   `cty:"locate_connected" hcl:"locate_connected"`
 	Port            *int64  `cty:"port" hcl:"port"`
 }
@@ -349,9 +351,25 @@ type DeviceApUwbConfigValue struct {
 }
 
 type DeviceApZigbeeConfigValue struct {
-	AllowJoin     *string `cty:"allow_join" hcl:"allow_join"`
-	Channel       *int64  `cty:"channel" hcl:"channel"`
-	Enabled       *bool   `cty:"enabled" hcl:"enabled"`
-	ExtendedPanId *string `cty:"extended_pan_id" hcl:"extended_pan_id"`
-	PanId         *string `cty:"pan_id" hcl:"pan_id"`
+	AllowJoin        *string `cty:"allow_join" hcl:"allow_join"`
+	Channel          *int64  `cty:"channel" hcl:"channel"`
+	Enabled          *bool   `cty:"enabled" hcl:"enabled"`
+	ExtendedPanId    *string `cty:"extended_pan_id" hcl:"extended_pan_id"`
+	PanId            *string `cty:"pan_id" hcl:"pan_id"`
+	Power            *int64  `cty:"power" hcl:"power"`
+	PowerMode        *string `cty:"power_mode" hcl:"power_mode"`
+	ZigbeeConfigType *string `cty:"type" hcl:"type"`
+	VostioNetworkId  *string `cty:"vostio_network_id" hcl:"vostio_network_id"`
+}
+
+type DeviceApVostioValue struct {
+	Networks map[string]DeviceApNetworksValue `cty:"networks" hcl:"networks"`
+}
+
+type DeviceApNetworksValue struct {
+	BrokerEndpoint *string `cty:"broker_endpoint" hcl:"broker_endpoint"`
+	ClientCert     *string `cty:"client_cert" hcl:"client_cert"`
+	ClientKey      *string `cty:"client_key" hcl:"client_key"`
+	Name           *string `cty:"name" hcl:"name"`
+	Port           *int64  `cty:"port" hcl:"port"`
 }

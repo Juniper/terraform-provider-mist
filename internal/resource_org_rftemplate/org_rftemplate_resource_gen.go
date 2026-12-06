@@ -70,12 +70,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"antenna_mode": schema.StringAttribute{
 						Optional:            true,
-						Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-						MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+						Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+						MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"1x1",
+								"1x4",
 								"2x2",
 								"3x3",
 								"4x4",
@@ -134,7 +135,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						Validators: []validator.Int64{
-							int64validator.Between(3, 18),
+							int64validator.Between(0, 18),
 						},
 					},
 					"preamble": schema.StringAttribute{
@@ -195,12 +196,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"antenna_mode": schema.StringAttribute{
 						Optional:            true,
-						Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-						MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+						Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+						MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"1x1",
+								"1x4",
 								"2x2",
 								"3x3",
 								"4x4",
@@ -260,7 +262,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						Validators: []validator.Int64{
-							int64validator.Between(5, 17),
+							int64validator.Between(0, 17),
 						},
 					},
 					"preamble": schema.StringAttribute{
@@ -308,12 +310,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 					"antenna_mode": schema.StringAttribute{
 						Optional:            true,
 						Computed:            true,
-						Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-						MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+						Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+						MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"1x1",
+								"1x4",
 								"2x2",
 								"3x3",
 								"4x4",
@@ -373,7 +376,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						Validators: []validator.Int64{
-							int64validator.Between(5, 17),
+							int64validator.Between(0, 17),
 						},
 					},
 					"preamble": schema.StringAttribute{
@@ -422,12 +425,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"antenna_mode": schema.StringAttribute{
 						Optional:            true,
-						Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-						MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+						Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+						MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"1x1",
+								"1x4",
 								"2x2",
 								"3x3",
 								"4x4",
@@ -488,7 +492,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 						Validators: []validator.Int64{
-							int64validator.Between(5, 18),
+							int64validator.Between(0, 18),
 						},
 					},
 					"preamble": schema.StringAttribute{
@@ -574,12 +578,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"antenna_mode": schema.StringAttribute{
 									Optional:            true,
-									Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-									MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+									Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+									MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 									Validators: []validator.String{
 										stringvalidator.OneOf(
 											"",
 											"1x1",
+											"1x4",
 											"2x2",
 											"3x3",
 											"4x4",
@@ -634,7 +639,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									Validators: []validator.Int64{
-										int64validator.Between(3, 18),
+										int64validator.Between(0, 18),
 									},
 								},
 								"preamble": schema.StringAttribute{
@@ -693,12 +698,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"antenna_mode": schema.StringAttribute{
 									Optional:            true,
-									Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-									MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+									Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+									MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 									Validators: []validator.String{
 										stringvalidator.OneOf(
 											"",
 											"1x1",
+											"1x4",
 											"2x2",
 											"3x3",
 											"4x4",
@@ -754,7 +760,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									Validators: []validator.Int64{
-										int64validator.Between(5, 17),
+										int64validator.Between(0, 17),
 									},
 								},
 								"preamble": schema.StringAttribute{
@@ -802,12 +808,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 								"antenna_mode": schema.StringAttribute{
 									Optional:            true,
 									Computed:            true,
-									Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-									MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+									Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+									MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 									Validators: []validator.String{
 										stringvalidator.OneOf(
 											"",
 											"1x1",
+											"1x4",
 											"2x2",
 											"3x3",
 											"4x4",
@@ -867,7 +874,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									Validators: []validator.Int64{
-										int64validator.Between(5, 17),
+										int64validator.Between(0, 17),
 									},
 								},
 								"preamble": schema.StringAttribute{
@@ -914,12 +921,13 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"antenna_mode": schema.StringAttribute{
 									Optional:            true,
-									Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-									MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+									Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+									MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 									Validators: []validator.String{
 										stringvalidator.OneOf(
 											"",
 											"1x1",
+											"1x4",
 											"2x2",
 											"3x3",
 											"4x4",
@@ -976,7 +984,7 @@ func OrgRftemplateResourceSchema(ctx context.Context) schema.Schema {
 									Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 									Validators: []validator.Int64{
-										int64validator.Between(5, 18),
+										int64validator.Between(0, 18),
 									},
 								},
 								"preamble": schema.StringAttribute{

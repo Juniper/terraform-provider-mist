@@ -29,7 +29,7 @@ func TestOrgNetworktemplateModel(t *testing.T) {
 				{
 					config: OrgNetworktemplateModel{
 						OrgId: GetTestOrgId(),
-						Name:  "test-networktemplate",
+						Name:  "test-networktemplate-tmp",
 					},
 				},
 			},

@@ -2,6 +2,7 @@ package resource_site_networktemplate
 
 import (
 	"context"
+	"strconv"
 
 	mistutils "github.com/Juniper/terraform-provider-mist/internal/commons/utils"
 
@@ -34,8 +35,16 @@ func NetworksSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m map[
 			isolationVlanId = types.StringValue(*d.IsolationVlanId)
 		}
 		if d.Multicast != nil {
+			var disablePim basetypes.StringValue
 			var enabled basetypes.BoolValue
 			var igmpVersion basetypes.StringValue
+			if d.Multicast.DisablePim != nil {
+				if v, ok := d.Multicast.DisablePim.AsBoolean(); ok && v != nil {
+					disablePim = types.StringValue(strconv.FormatBool(*v))
+				} else if v, ok := d.Multicast.DisablePim.AsString(); ok && v != nil {
+					disablePim = types.StringValue(*v)
+				}
+			}
 			if d.Multicast.Enabled != nil {
 				enabled = types.BoolValue(*d.Multicast.Enabled)
 			}
@@ -43,6 +52,7 @@ func NetworksSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m map[
 				igmpVersion = types.StringValue(string(*d.Multicast.IgmpVersion))
 			}
 			mv, e := NewMulticastValue(MulticastValue{}.AttributeTypes(ctx), map[string]attr.Value{
+				"disable_pim":  disablePim,
 				"enabled":      enabled,
 				"igmp_version": igmpVersion,
 			})
