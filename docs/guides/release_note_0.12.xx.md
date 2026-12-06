@@ -10,7 +10,7 @@ description: |-
 ## Release Notes for v0.12.0
 **Release Date**: December 2026
 
-This release updates the provider to the Mist OpenAPI v2611.1.1 (`mistapi-go` SDK v0.4.111).
+This release updates the provider to the Mist OpenAPI v2611.1.1 (`mistapi-go` SDK v0.4.112).
 
 ### Breaking Changes
 
