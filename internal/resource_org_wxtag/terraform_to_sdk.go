@@ -16,6 +16,11 @@ func TerraformToSdk(plan *OrgWxtagModel) (*models.WxlanTag, diag.Diagnostics) {
 
 	if !plan.GbpTags.IsNull() && !plan.GbpTags.IsUnknown() {
 		data.GbpTags = mistutils.ListOfIntTerraformToSdk(plan.GbpTags)
+		// a nil slice is omitted from the payload, so an empty list must be a non-nil empty slice
+		// to clear the existing tags
+		if data.GbpTags == nil {
+			data.GbpTags = []int{}
+		}
 	} else {
 		unset["-gbp_tags"] = ""
 	}

@@ -54,9 +54,6 @@ func OrgApitokenResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Composite OAuth2 `client_id` (`<org_id>.<token_id>`) to use when the token is used as an OAuth2 client. Only present when `oauth_enabled`==`true`",
 				MarkdownDescription: "Composite OAuth2 `client_id` (`<org_id>.<token_id>`) to use when the token is used as an OAuth2 client. Only present when `oauth_enabled`==`true`",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"oauth_enabled": schema.BoolAttribute{
 				Optional:            true,

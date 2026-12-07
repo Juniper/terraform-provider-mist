@@ -14,7 +14,7 @@ This release updates the provider to the Mist OpenAPI v2611.1.1 (`mistapi-go` SD
 
 ### Breaking Changes
 
-- **`mist_org_webhook` and `mist_site_webhook` resources**: `rules` is no longer a list of objects with a `topic` attribute. It is now a map keyed by webhook topic, where each value is a list of rules. Each rule has an `action` and an optional `matching` map. The `action` values are renamed from `permit`/`block` to `accept`/`drop`. Messages that match no rule are accepted. `default_action` is deprecated in favor of `rules`. Update your configuration before running `terraform plan`:
+- **`mist_org_webhook` and `mist_site_webhook` resources**: `rules` is no longer a list of objects with a `topic` attribute. It is now a map keyed by webhook topic, where each value is a list of rules. Each rule has an `action` and an optional `matching` map. The `action` values are renamed from `permit`/`block` to `accept`/`drop`. Messages that match no rule are accepted. `default_action` is deprecated in favor of `rules`. The existing Terraform state is migrated automatically (the resource schema is now version 1): legacy rules are grouped by topic and `permit`/`block` are translated to `accept`/`drop`. Update your configuration before running `terraform plan`:
 
   ```hcl
   # Before

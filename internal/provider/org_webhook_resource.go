@@ -54,6 +54,8 @@ func (r *orgWebhookResource) Metadata(_ context.Context, req resource.MetadataRe
 
 func (r *orgWebhookResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		// version 1: `rules` changed from a list of rules to a map of rules by topic (see UpgradeState)
+		Version: 1,
 		MarkdownDescription: docCategoryOrg + "This resource manages Org Webhooks.\n\n" +
 			"A Webhook is a configuration that allows real-time events and data from the Org to be pushed to a provided url.  \n" +
 			"It enables the collection of information about various topics such as device events, alarms, and audits updates at the org level.  \n" +

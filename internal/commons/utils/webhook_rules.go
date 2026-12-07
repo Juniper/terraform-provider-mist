@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -79,5 +80,87 @@ func WebhookRulesTerraformToSdk(data basetypes.MapValue) map[string][]models.Web
 		}
 		result[topic] = rules
 	}
+	return result
+}
+
+// WebhookRulesLegacyAttribute is the `rules` attribute of the webhook resources before schema
+// version 1, where `rules` was a list of rules with a `topic` attribute. It is only used as
+// the prior schema of the state upgraders.
+func WebhookRulesLegacyAttribute() schema.Attribute {
+	return schema.ListNestedAttribute{
+		Optional: true,
+		NestedObject: schema.NestedAttributeObject{
+			Attributes: map[string]schema.Attribute{
+				"action": schema.StringAttribute{Optional: true},
+				"matching": schema.MapAttribute{
+					Optional:    true,
+					ElementType: types.ListType{ElemType: types.StringType},
+				},
+				"topic": schema.StringAttribute{Required: true},
+			},
+		},
+	}
+}
+
+// legacyWebhookRuleActions translates the legacy `permit`/`block` actions
+var legacyWebhookRuleActions = map[string]string{
+	"permit": "accept",
+	"block":  "drop",
+}
+
+// WebhookRulesLegacyToMap converts the legacy list of rules (with a `topic` attribute) into the
+// map of rules by topic. Rules are grouped by topic (keeping their order) and the `permit`/`block`
+// actions are translated to `accept`/`drop`.
+func WebhookRulesLegacyToMap(diags *diag.Diagnostics, legacy basetypes.ListValue) basetypes.MapValue {
+	if legacy.IsNull() {
+		return types.MapNull(WebhookRulesType)
+	}
+	if legacy.IsUnknown() {
+		return types.MapUnknown(WebhookRulesType)
+	}
+
+	var topicOrder []string
+	byTopic := make(map[string][]attr.Value)
+	for _, element := range legacy.Elements() {
+		var elementInterface interface{} = element
+		attrs := elementInterface.(basetypes.ObjectValue).Attributes()
+
+		topic := ""
+		if v, ok := attrs["topic"].(basetypes.StringValue); ok {
+			topic = v.ValueString()
+		}
+		action := types.StringNull()
+		if v, ok := attrs["action"].(basetypes.StringValue); ok && !v.IsNull() && !v.IsUnknown() {
+			if newAction, found := legacyWebhookRuleActions[v.ValueString()]; found {
+				action = types.StringValue(newAction)
+			} else {
+				action = v
+			}
+		}
+		matching := types.MapNull(types.ListType{ElemType: types.StringType})
+		if v, ok := attrs["matching"].(basetypes.MapValue); ok {
+			matching = v
+		}
+
+		rule, e := types.ObjectValue(webhookRuleObjectType.AttrTypes, map[string]attr.Value{
+			"action":   action,
+			"matching": matching,
+		})
+		diags.Append(e...)
+
+		if _, exists := byTopic[topic]; !exists {
+			topicOrder = append(topicOrder, topic)
+		}
+		byTopic[topic] = append(byTopic[topic], rule)
+	}
+
+	topics := make(map[string]attr.Value)
+	for _, topic := range topicOrder {
+		list, e := types.ListValue(webhookRuleObjectType, byTopic[topic])
+		diags.Append(e...)
+		topics[topic] = list
+	}
+	result, e := types.MapValue(WebhookRulesType, topics)
+	diags.Append(e...)
 	return result
 }

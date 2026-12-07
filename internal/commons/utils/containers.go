@@ -59,10 +59,12 @@ func SwitchPortUsageReauthIntervalAsString(vlanId models.SwitchPortUsageReauthIn
 	return ContainerAsString(&vlanId)
 }
 
-// SwitchPortUsageReauthIntervalFromString sends an integer when the string is numeric,
+// SwitchPortUsageReauthIntervalFromString sends an integer when the string is a canonical integer,
 // and the raw string otherwise (e.g. a variable like "{{var}}").
 func SwitchPortUsageReauthIntervalFromString(s string) models.SwitchPortUsageReauthInterval {
-	if i, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
+	// only canonical integers are sent as numbers (not "007", "+5" or " 5"), so the value
+	// returned by Mist is identical to the configured one
+	if i, err := strconv.Atoi(s); err == nil && strconv.Itoa(i) == s {
 		return models.SwitchPortUsageReauthIntervalContainer.FromNumber(i)
 	}
 	return models.SwitchPortUsageReauthIntervalContainer.FromString(s)
@@ -79,13 +81,20 @@ func SwitchNetworkMulticastDisablePimAsString(v models.SwitchNetworkMulticastDis
 	return types.StringNull()
 }
 
-// SwitchNetworkMulticastDisablePimFromString sends a boolean when the string is "true"/"false",
-// and the raw string otherwise (e.g. a variable like "{{var}}").
+// SwitchNetworkMulticastDisablePimFromString sends a boolean only when the string is exactly
+// "true"/"false" (the values returned by SwitchNetworkMulticastDisablePimAsString), and the raw
+// string otherwise (e.g. a variable like "{{var}}", or other spellings such as "TRUE" or "1").
+// Other spellings must stay strings, as they would be returned as "true"/"false" by Mist and
+// would not match the configured value.
 func SwitchNetworkMulticastDisablePimFromString(s string) models.SwitchNetworkMulticastDisablePim {
-	if b, err := strconv.ParseBool(s); err == nil {
-		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(b)
+	switch s {
+	case "true":
+		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(true)
+	case "false":
+		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(false)
+	default:
+		return models.SwitchNetworkMulticastDisablePimContainer.FromString(s)
 	}
-	return models.SwitchNetworkMulticastDisablePimContainer.FromString(s)
 }
 
 // SwitchPortUsageServerFailRetryIntervalAsInt64 converts the int-or-string SDK value to a Terraform Int64Value.

@@ -23,7 +23,9 @@ func TerraformToSdk(plan *OrgApitokenModel) (*models.OrgApitoken, diag.Diagnosti
 		data.OauthPkceRequired = plan.OauthPkceRequired.ValueBoolPointer()
 	}
 	if !plan.OauthRedirectUris.IsNull() && !plan.OauthRedirectUris.IsUnknown() {
-		data.OauthRedirectUris = mistutils.ListOfStringTerraformToSdk(plan.OauthRedirectUris)
+		// a nil slice is omitted from the payload, so an empty list must be a non-nil empty slice
+		// to clear the previously registered redirect URIs
+		data.OauthRedirectUris = append([]string{}, mistutils.ListOfStringTerraformToSdk(plan.OauthRedirectUris)...)
 	}
 	if !plan.OauthTtl.IsNull() && !plan.OauthTtl.IsUnknown() {
 		data.OauthTtl = models.ToPointer(int(plan.OauthTtl.ValueInt64()))

@@ -11,7 +11,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func SdkToTerraform(ctx context.Context, data *models.DeviceAp) (DeviceApModel, diag.Diagnostics) {
+// SdkToTerraform converts the Mist AP to the Terraform model. `previous` is the plan (Create/Update) or
+// the state (Read) and is used to preserve the write-only attributes that Mist does not return
+// (`vostio.networks.<key>.client_key`). It can be nil.
+func SdkToTerraform(ctx context.Context, data *models.DeviceAp, previous *DeviceApModel) (DeviceApModel, diag.Diagnostics) {
 	var state DeviceApModel
 	var diags diag.Diagnostics
 
@@ -178,7 +181,11 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceAp) (DeviceApModel, 
 		vars = varsSdkToTerraform(ctx, &diags, data.Vars)
 	}
 	if data.Vostio != nil {
-		vostio = vostioSdkToTerraform(ctx, &diags, data.Vostio)
+		previousVostio := NewVostioValueNull()
+		if previous != nil {
+			previousVostio = previous.Vostio
+		}
+		vostio = vostioSdkToTerraform(ctx, &diags, data.Vostio, previousVostio)
 	}
 	if data.ZigbeeConfig != nil {
 		zigbeeConfig = zigbeeConfigSdkToTerraform(ctx, &diags, data.ZigbeeConfig)
