@@ -14,6 +14,7 @@ import (
 func authSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.WlanAuth) AuthValue {
 
 	var anticlogThreshold basetypes.Int64Value
+	var disableGtkRekey basetypes.BoolValue
 	var eapReauth basetypes.BoolValue
 	var enableBeaconProtection basetypes.BoolValue
 	var enableGcmp256 basetypes.BoolValue
@@ -30,6 +31,9 @@ func authSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.
 
 	if d != nil && d.AnticlogThreshold != nil {
 		anticlogThreshold = types.Int64Value(int64(*d.AnticlogThreshold))
+	}
+	if d != nil && d.DisableGtkRekey != nil {
+		disableGtkRekey = types.BoolValue(*d.DisableGtkRekey)
 	}
 	if d != nil && d.EapReauth != nil {
 		eapReauth = types.BoolValue(*d.EapReauth)
@@ -85,6 +89,7 @@ func authSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.
 
 	dataMapValue := map[string]attr.Value{
 		"anticlog_threshold":       anticlogThreshold,
+		"disable_gtk_rekey":        disableGtkRekey,
 		"eap_reauth":               eapReauth,
 		"enable_beacon_protection": enableBeaconProtection,
 		"enable_gcmp256":           enableGcmp256,

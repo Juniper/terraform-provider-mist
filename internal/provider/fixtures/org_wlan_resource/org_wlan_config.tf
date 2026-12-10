@@ -27,6 +27,8 @@
   dtim = 3
   enable_local_keycaching = true
   enable_ftm = true
+  enable_mlo = true
+  timezone_ie = true
   enable_wireless_bridging = true
   enable_wireless_bridging_dhcp_tracking = true
   fast_dot1x_timers = true
@@ -51,6 +53,7 @@
   # Authentication configuration for dynamic VLAN support
   auth = {
     type = "eap"
+    disable_gtk_rekey = true
     enable_mac_auth = true
     pairwise = ["wpa2-ccmp", "wpa3-ccmp"]
     anticlog_threshold = 20

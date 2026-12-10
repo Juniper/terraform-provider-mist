@@ -59,6 +59,44 @@ func SwitchPortUsageReauthIntervalAsString(vlanId models.SwitchPortUsageReauthIn
 	return ContainerAsString(&vlanId)
 }
 
+// SwitchPortUsageReauthIntervalFromString sends an integer when the string is a canonical integer,
+// and the raw string otherwise (e.g. a variable like "{{var}}").
+func SwitchPortUsageReauthIntervalFromString(s string) models.SwitchPortUsageReauthInterval {
+	// only canonical integers are sent as numbers (not "007", "+5" or " 5"), so the value
+	// returned by Mist is identical to the configured one
+	if i, err := strconv.Atoi(s); err == nil && strconv.Itoa(i) == s {
+		return models.SwitchPortUsageReauthIntervalContainer.FromNumber(i)
+	}
+	return models.SwitchPortUsageReauthIntervalContainer.FromString(s)
+}
+
+// SwitchNetworkMulticastDisablePimAsString converts the bool-or-string SDK value to a Terraform StringValue.
+func SwitchNetworkMulticastDisablePimAsString(v models.SwitchNetworkMulticastDisablePim) basetypes.StringValue {
+	if b, ok := v.AsBoolean(); ok && b != nil {
+		return types.StringValue(strconv.FormatBool(*b))
+	}
+	if s, ok := v.AsString(); ok && s != nil {
+		return types.StringValue(*s)
+	}
+	return types.StringNull()
+}
+
+// SwitchNetworkMulticastDisablePimFromString sends a boolean only when the string is exactly
+// "true"/"false" (the values returned by SwitchNetworkMulticastDisablePimAsString), and the raw
+// string otherwise (e.g. a variable like "{{var}}", or other spellings such as "TRUE" or "1").
+// Other spellings must stay strings, as they would be returned as "true"/"false" by Mist and
+// would not match the configured value.
+func SwitchNetworkMulticastDisablePimFromString(s string) models.SwitchNetworkMulticastDisablePim {
+	switch s {
+	case "true":
+		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(true)
+	case "false":
+		return models.SwitchNetworkMulticastDisablePimContainer.FromBoolean(false)
+	default:
+		return models.SwitchNetworkMulticastDisablePimContainer.FromString(s)
+	}
+}
+
 // SwitchPortUsageServerFailRetryIntervalAsInt64 converts the int-or-string SDK value to a Terraform Int64Value.
 // Non-numeric strings are returned as null.
 func SwitchPortUsageServerFailRetryIntervalAsInt64(interval models.SwitchPortUsageServerFailRetryInterval) basetypes.Int64Value {

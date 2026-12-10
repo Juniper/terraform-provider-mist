@@ -313,7 +313,6 @@ Optional:
 Optional:
 
 - `base_profile` (String) Built-in IDP baseline profile inherited before applying overwrites. enum: `critical`, `standard`, `strict`.
-- `id` (String) Unique identifier of the IDP profile
 - `name` (String) Display name of the IDP profile
 - `org_id` (String) Owning organization for the IDP profile
 - `overwrites` (Attributes List) IDP signature override rules applied on top of the base profile (see [below for nested schema](#nestedatt--idp_profiles--overwrites))
@@ -359,6 +358,27 @@ Optional:
 Optional:
 
 - `enabled` (Boolean) Whether MNHA mode is enabled
+- `icl` (Attributes) Inter-Chassis Link (ICL) settings between the two MNHA nodes (see [below for nested schema](#nestedatt--mnha_config--icl))
+- `node_macs` (List of String) Cluster membership, positional. Index 0 is `node0`, index 1 is `node1`
+- `redundancy_groups` (Attributes Map) Redundancy groups (SRGs) overrides, keyed by the redundancy group number. Override-only: by default the primary node derives from the group number (odd -> `node0`, even -> `node1`, mirroring the chassis cluster RG1-node0/RG2-node1 convention, so active/active is SRG1 on `node0` and SRG2 on `node1`). Only list a group to override the default primary node or to set its shared `probe_host` (see [below for nested schema](#nestedatt--mnha_config--redundancy_groups))
+
+<a id="nestedatt--mnha_config--icl"></a>
+### Nested Schema for `mnha_config.icl`
+
+Optional:
+
+- `back_to_back` (Boolean) Whether the ICL is directly wired between the two nodes
+- `encrypted` (Boolean) Whether the ICL is encrypted (IPsec)
+
+
+<a id="nestedatt--mnha_config--redundancy_groups"></a>
+### Nested Schema for `mnha_config.redundancy_groups`
+
+Optional:
+
+- `primary_node` (String) Node that is primary for this redundancy group. enum: `node0`, `node1`.
+- `probe_host` (String) SRG activeness-probe destination IP, the same for all nodes. Defaults to the port's gateway. The source IP is automatically the node loopback router-id
+
 
 
 <a id="nestedatt--networks"></a>
@@ -568,7 +588,7 @@ Optional:
 
 Required:
 
-- `usage` (String) Logical usage assigned to the port. enum: `ha_control`, `ha_data`, `lan`, `wan`.
+- `usage` (String) Logical usage assigned to the port. `ha_link` is the MNHA link port. enum: `ha_control`, `ha_data`, `ha_link`, `lan`, `wan`.
 
 Optional:
 
@@ -630,6 +650,7 @@ Optional:
 - `gateway6` (String) Except for out-of_band interface (vme/em0/fxp0). Interface Default Gateway IPv6 Address (i.e. "2001:db8::1") or a Variable (i.e. "{{myvar}}")
 - `ip` (String) Interface IP address (i.e. "192.168.1.8") or a Variable (i.e. "{{myvar}}")
 - `ip6` (String) Interface IPv6 Address (i.e. "2001:db8::123") or a Variable (i.e. "{{myvar}}")
+- `mnha_vip` (String) For SRX MNHA only. Virtual IP address shared by the two nodes on this interface
 - `netmask` (String) Used only if `subnet` is not specified in `networks`. Interface Netmask (i.e. "/24") or a Variable (i.e. "{{myvar}}")
 - `netmask6` (String) Used only if `subnet` is not specified in `networks`. Interface IPv6 Netmask (i.e. "/64") or a Variable (i.e. "{{myvar}}")
 - `network` (String) Optional, the network to be used for mgmt

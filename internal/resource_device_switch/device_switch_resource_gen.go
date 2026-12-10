@@ -5,10 +5,8 @@ package resource_device_switch
 import (
 	"context"
 	"fmt"
-	"strings"
-
-	mistplanmodifiers "github.com/Juniper/terraform-provider-mist/internal/planmodifiers"
-	mistvalidator "github.com/Juniper/terraform-provider-mist/internal/validators"
+	"github.com/Juniper/terraform-provider-mist/internal/planmodifiers"
+	"github.com/Juniper/terraform-provider-mist/internal/validators"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
@@ -28,6 +26,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
@@ -269,6 +269,14 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 					listvalidator.SizeAtLeast(1),
 				},
 			},
+			"aoscx_internal_vlan_range": schema.StringAttribute{
+				Optional:            true,
+				Description:         "AOS-CX only. VLAN IDs reserved for routed-only ports/L3 LAGs; set when no range exists or to avoid data-VLAN conflicts. Format `N-M` (empty string means unset) with 2 <= N < M <= 4094 (M <= 4090 for 10000). Inclusive range size limits: at most 256 IDs for 8320, and at most 1280 IDs for 8325/8325H/10000. When unset/invalid, 6200 silently emits `4041-4094`; the `4041-4094` defaults of 8320/8325/8325H and `4019-4090` of 10000 are factory-only",
+				MarkdownDescription: "AOS-CX only. VLAN IDs reserved for routed-only ports/L3 LAGs; set when no range exists or to avoid data-VLAN conflicts. Format `N-M` (empty string means unset) with 2 <= N < M <= 4094 (M <= 4090 for 10000). Inclusive range size limits: at most 256 IDs for 8320, and at most 1280 IDs for 8325/8325H/10000. When unset/invalid, 6200 silently emits `4041-4094`; the `4041-4094` defaults of 8320/8325/8325H and `4019-4090` of 10000 are factory-only",
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile("^(\\d{1,4}-\\d{1,4})?$"), ""),
+				},
+			},
 			"bgp_config": schema.MapNestedAttribute{
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -321,8 +329,8 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 									},
 									"hold_time": schema.Int64Attribute{
 										Optional:            true,
-										Description:         "BGP hold time for this neighbor.",
-										MarkdownDescription: "BGP hold time for this neighbor.",
+										Description:         "BGP hold time for this neighbor. enum: `0`.",
+										MarkdownDescription: "BGP hold time for this neighbor. enum: `0`.",
 										Validators: []validator.Int64{
 											int64validator.Any(int64validator.OneOf(0), int64validator.Between(3, 65535)),
 										},
@@ -737,7 +745,6 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						MarkdownDescription: "Property key is the network name",
 						Validators: []validator.Map{
 							mapvalidator.SizeAtLeast(1),
-							mistvalidator.RequiredWhenValueIs(path.MatchRelative().AtParent().AtName("enabled"), types.BoolValue(true)),
 						},
 					},
 					"enabled": schema.BoolAttribute{
@@ -805,7 +812,7 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Route metric for the IPv4 static route",
 							MarkdownDescription: "Route metric for the IPv4 static route",
 							Validators: []validator.Int64{
-								int64validator.Between(0, 2147483647),
+								int64validator.Between(0, 4294967295),
 							},
 						},
 						"next_qualified": schema.MapNestedAttribute{
@@ -845,7 +852,15 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Route preference for the IPv4 static route",
 							MarkdownDescription: "Route preference for the IPv4 static route",
 							Validators: []validator.Int64{
-								int64validator.Between(0, 2147483647),
+								int64validator.Between(0, 4294967295),
+							},
+						},
+						"tag": schema.Int64Attribute{
+							Optional:            true,
+							Description:         "Optional route tag usable by routing policy. AOS-CX supports `1-4294967295`",
+							MarkdownDescription: "Optional route tag usable by routing policy. AOS-CX supports `1-4294967295`",
+							Validators: []validator.Int64{
+								int64validator.Between(1, 4294967295),
 							},
 						},
 						"via": schema.StringAttribute{
@@ -1231,10 +1246,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"reauth_interval": schema.StringAttribute{
 							Optional:            true,
-							Description:         "Only `port_auth`=`dot1x`, reauthentication interval range between 10 and 65535 (default: 3600)",
-							MarkdownDescription: "Only `port_auth`=`dot1x`, reauthentication interval range between 10 and 65535 (default: 3600)",
+							Description:         "Only `port_auth`=`dot1x`, reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
+							MarkdownDescription: "Only `port_auth`=`dot1x`, reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
 							Validators: []validator.String{
 								stringvalidator.Any(
+									mistvalidator.ParseInt(0, 0),
 									mistvalidator.ParseInt(10, 65535),
 									mistvalidator.ParseVar(),
 								),
@@ -1457,6 +1473,9 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"multicast": schema.SingleNestedAttribute{
 							Attributes: map[string]schema.Attribute{
+								"disable_pim": schema.StringAttribute{
+									Optional: true,
+								},
 								"enabled": schema.BoolAttribute{
 									Optional:            true,
 									Description:         "Whether to enable IGMP snooping on this VLAN",
@@ -1576,6 +1595,60 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "Optional, the network to be used for mgmt",
 						MarkdownDescription: "Optional, the network to be used for mgmt",
 					},
+					"node1": schema.SingleNestedAttribute{
+						Attributes: map[string]schema.Attribute{
+							"gateway": schema.StringAttribute{
+								Optional:            true,
+								Description:         "Default gateway for the node1 out-of-band management interface when `type`==`static`",
+								MarkdownDescription: "Default gateway for the node1 out-of-band management interface when `type`==`static`",
+							},
+							"ip": schema.StringAttribute{
+								Optional:            true,
+								Description:         "Static IPv4 address for the node1 out-of-band management interface when `type`==`static`",
+								MarkdownDescription: "Static IPv4 address for the node1 out-of-band management interface when `type`==`static`",
+							},
+							"netmask": schema.StringAttribute{
+								Optional:            true,
+								Description:         "Used only if `subnet` is not specified in `networks`",
+								MarkdownDescription: "Used only if `subnet` is not specified in `networks`",
+							},
+							"network": schema.StringAttribute{
+								Optional:            true,
+								Description:         "Optional, the network to be used for mgmt",
+								MarkdownDescription: "Optional, the network to be used for mgmt",
+							},
+							"type": schema.StringAttribute{
+								Optional:            true,
+								Description:         "IP assignment mode for the node1 out-of-band management interface. enum: `dhcp`, `static`.",
+								MarkdownDescription: "IP assignment mode for the node1 out-of-band management interface. enum: `dhcp`, `static`.",
+								Validators: []validator.String{
+									stringvalidator.OneOf(
+										"",
+										"dhcp",
+										"static",
+									),
+								},
+							},
+							"use_mgmt_vrf": schema.BoolAttribute{
+								Optional:            true,
+								Description:         "If supported on the platform. If enabled, DNS will be using this routing-instance, too. Ignored on AOS-CX",
+								MarkdownDescription: "If supported on the platform. If enabled, DNS will be using this routing-instance, too. Ignored on AOS-CX",
+							},
+							"use_mgmt_vrf_for_host_out": schema.BoolAttribute{
+								Optional:            true,
+								Description:         "Whether to use `mgmt_junos` for host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
+								MarkdownDescription: "Whether to use `mgmt_junos` for host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
+							},
+						},
+						CustomType: Node1Type{
+							ObjectType: types.ObjectType{
+								AttrTypes: Node1Value{}.AttributeTypes(ctx),
+							},
+						},
+						Optional:            true,
+						Description:         "Out-of-band management IP configuration override for node1 in an HA cluster",
+						MarkdownDescription: "Out-of-band management IP configuration override for node1 in an HA cluster",
+					},
 					"type": schema.StringAttribute{
 						Optional:            true,
 						Computed:            true,
@@ -1593,14 +1666,14 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 					"use_mgmt_vrf": schema.BoolAttribute{
 						Optional:            true,
 						Computed:            true,
-						Description:         "If supported on the platform. If enabled, DNS will be using this routing-instance, too",
-						MarkdownDescription: "If supported on the platform. If enabled, DNS will be using this routing-instance, too",
+						Description:         "If supported on the platform. If enabled, DNS will be using this routing-instance, too. EX/Junos switches, user-configurable (default `false`). AOS-CX, driven by the model's OOB mgmt port (true when present) and this field is ignored",
+						MarkdownDescription: "If supported on the platform. If enabled, DNS will be using this routing-instance, too. EX/Junos switches, user-configurable (default `false`). AOS-CX, driven by the model's OOB mgmt port (true when present) and this field is ignored",
 						Default:             booldefault.StaticBool(false),
 					},
 					"use_mgmt_vrf_for_host_out": schema.BoolAttribute{
 						Optional:            true,
-						Description:         "For host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
-						MarkdownDescription: "For host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
+						Description:         "Whether to use `mgmt_junos` for host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
+						MarkdownDescription: "Whether to use `mgmt_junos` for host-out traffic (NTP/TACPLUS/RADIUS/SYSLOG/SNMP), if alternative source network/ip is desired",
 					},
 				},
 				CustomType: OobIpConfigType{
@@ -1636,7 +1709,6 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 									"auth_keys": schema.MapAttribute{
 										ElementType:         types.StringType,
 										Optional:            true,
-										Sensitive:           true,
 										Description:         "Required if `auth_type`==`md5`. Property key is the key number",
 										MarkdownDescription: "Required if `auth_type`==`md5`. Property key is the key number",
 										Validators: []validator.Map{
@@ -1646,7 +1718,6 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 									},
 									"auth_password": schema.StringAttribute{
 										Optional:            true,
-										Sensitive:           true,
 										Description:         "Required if `auth_type`==`password`, the password, max length is 8",
 										MarkdownDescription: "Required if `auth_type`==`password`, the password, max length is 8",
 										Validators: []validator.String{
@@ -1887,7 +1958,7 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Optional IPv6 prefix length; `subnet` from `network` definition will be used if defined",
 							MarkdownDescription: "Optional IPv6 prefix length; `subnet` from `network` definition will be used if defined",
 							Validators: []validator.String{
-								stringvalidator.Any(mistvalidator.ParseNetmask(false, false), mistvalidator.ParseVar()),
+								stringvalidator.Any(mistvalidator.ParseNetmask6(), mistvalidator.ParseVar()),
 								mistvalidator.RequiredWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("static")),
 								mistvalidator.ForbiddenWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("dhcp")),
 								mistvalidator.ForbiddenWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("autoconf")),
@@ -2377,6 +2448,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 								mistvalidator.AllowedWhenValueIsWithDefault(path.MatchRelative().AtParent().AtName("port_auth"), types.StringValue("dot1x"), types.BoolValue(false)),
 							},
 						},
+						"keep_session_for_idle_client": schema.BoolAttribute{
+							Optional:            true,
+							Description:         "When `port_auth`==`dot1x`, enabling no-mac-table-binding keeps the authentication session active even after the client MAC ages out of the Ethernet switching table. Default is false",
+							MarkdownDescription: "When `port_auth`==`dot1x`, enabling no-mac-table-binding keeps the authentication session active even after the client MAC ages out of the Ethernet switching table. Default is false",
+						},
 						"mac_auth_only": schema.BoolAttribute{
 							Optional:            true,
 							Description:         "Only if `mode`!=`dynamic` and `enable_mac_auth`==`true`",
@@ -2415,6 +2491,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 								),
 								mistvalidator.ForbiddenWhenValueIsWithDefault(path.MatchRelative().AtParent().AtName("mode"), types.StringValue("dynamic"), types.StringValue("0")),
 							},
+						},
+						"mcast_router_link": schema.BoolAttribute{
+							Optional:            true,
+							Description:         "For a bridged-overlay fabric (no PIM/eOISM), flag a port (ESI-LAG or plain trunk) that faces an external PIM router. Every multicast-enabled network carried on the port gets `igmp-snooping <vlan> interface <intf> multicast-router-interface`, so IGMP reports and multicast traffic forward toward that external router",
+							MarkdownDescription: "For a bridged-overlay fabric (no PIM/eOISM), flag a port (ESI-LAG or plain trunk) that faces an external PIM router. Every multicast-enabled network carried on the port gets `igmp-snooping <vlan> interface <intf> multicast-router-interface`, so IGMP reports and multicast traffic forward toward that external router",
 						},
 						"mode": schema.StringAttribute{
 							Optional:            true,
@@ -2456,8 +2537,10 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"no_local_port_config": schema.BoolAttribute{
 							Optional:            true,
+							Computed:            true,
 							Description:         "Whether this port usage can be overridden in local port configuration",
 							MarkdownDescription: "Whether this port usage can be overridden in local port configuration",
+							Default:             booldefault.StaticBool(false),
 						},
 						"persist_mac": schema.BoolAttribute{
 							Optional:            true,
@@ -2512,10 +2595,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"reauth_interval": schema.StringAttribute{
 							Optional:            true,
-							Description:         "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval range between 10 and 65535 (default: 3600)",
-							MarkdownDescription: "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval range between 10 and 65535 (default: 3600)",
+							Description:         "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
+							MarkdownDescription: "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
 							Validators: []validator.String{
 								stringvalidator.Any(
+									mistvalidator.ParseInt(0, 0),
 									mistvalidator.ParseInt(10, 65535),
 									mistvalidator.ParseVar(),
 								),
@@ -2945,6 +3029,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						Optional:            true,
 						Description:         "Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip",
 						MarkdownDescription: "Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip",
+					},
+					"no_resolve_radius_hostname": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname",
+						MarkdownDescription: "By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname",
 					},
 					"source_ip": schema.StringAttribute{
 						Optional:            true,
@@ -3562,6 +3651,12 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 														),
 													),
 												},
+											},
+											"tag": schema.ListAttribute{
+												ElementType:         types.Int64Type,
+												Optional:            true,
+												Description:         "Optional route-tag values to match (1-4294967295), supported on AOS-CX. A route matches when its tag is any value in this list. `extra_routes.tag` remains a scalar integer that sets the tag on a static route",
+												MarkdownDescription: "Optional route-tag values to match (1-4294967295), supported on AOS-CX. A route matches when its tag is any value in this list. `extra_routes.tag` remains a scalar integer that sets the tag on a static route",
 											},
 										},
 										CustomType: MatchingType{
@@ -4412,6 +4507,11 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "Whether to suppress alarms when the switch out-of-band management interface is down",
 						MarkdownDescription: "Whether to suppress alarms when the switch out-of-band management interface is down",
 					},
+					"enable_hw_resource_monitor": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Alarm before a switch forwarding table (MAC, routes, next-hops) fills up, instead of silently dropping traffic",
+						MarkdownDescription: "Alarm before a switch forwarding table (MAC, routes, next-hops) fills up, instead of silently dropping traffic",
+					},
 					"fips_enabled": schema.BoolAttribute{
 						Optional:            true,
 						Description:         "Whether FIPS mode is enabled on the switch",
@@ -4611,9 +4711,6 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 											Computed:            true,
 											Description:         "Unique identifier for this RADIUS authentication server entry",
 											MarkdownDescription: "Unique identifier for this RADIUS authentication server entry",
-											PlanModifiers: []planmodifier.String{
-												stringplanmodifier.UseStateForUnknown(),
-											},
 										},
 										"port": schema.StringAttribute{
 											Optional:            true,
@@ -4888,6 +4985,28 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "Whether to enable VRF (when supported on the device)",
 						MarkdownDescription: "Whether to enable VRF (when supported on the device)",
 					},
+					"vrfs": schema.MapNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"loopback_ip": schema.StringAttribute{
+									Optional:            true,
+									Description:         "Per-device, per-VRF loopback (`lo0.<vrf_idx>`) IP address in the VRF routing-instance (non-EVPN; in EVPN these are auto-assigned via `evpn_auto_loopback_subnet`). The master VRF uses `router_id`",
+									MarkdownDescription: "Per-device, per-VRF loopback (`lo0.<vrf_idx>`) IP address in the VRF routing-instance (non-EVPN; in EVPN these are auto-assigned via `evpn_auto_loopback_subnet`). The master VRF uses `router_id`",
+								},
+							},
+							CustomType: VrfsType{
+								ObjectType: types.ObjectType{
+									AttrTypes: VrfsValue{}.AttributeTypes(ctx),
+								},
+							},
+						},
+						Optional:            true,
+						Description:         "Per-device settings for each VRF instance. Property key is the VRF instance name",
+						MarkdownDescription: "Per-device settings for each VRF instance. Property key is the VRF instance name",
+						Validators: []validator.Map{
+							mapvalidator.SizeAtLeast(1),
+						},
+					},
 				},
 				CustomType: VrfConfigType{
 					ObjectType: types.ObjectType{
@@ -4920,8 +5039,10 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"peg_enabled": schema.BoolAttribute{
 									Optional:            true,
+									Computed:            true,
 									Description:         "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
 									MarkdownDescription: "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
+									Default:             booldefault.StaticBool(false),
 								},
 								"rp_ip": schema.StringAttribute{
 									Optional:            true,
@@ -4945,8 +5066,10 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"sbd_wan_rpf": schema.BoolAttribute{
 									Optional:            true,
+									Computed:            true,
 									Description:         "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
 									MarkdownDescription: "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
+									Default:             booldefault.StaticBool(false),
 								},
 							},
 							CustomType: MulticastConfigType{
@@ -5089,62 +5212,63 @@ func DeviceSwitchResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type DeviceSwitchModel struct {
-	AclPolicies           types.List          `tfsdk:"acl_policies"`
-	AclTags               types.Map           `tfsdk:"acl_tags"`
-	AdditionalConfigCmds  types.List          `tfsdk:"additional_config_cmds"`
-	BgpConfig             types.Map           `tfsdk:"bgp_config"`
-	DefaultPortUsage      types.String        `tfsdk:"default_port_usage"`
-	DeviceId              types.String        `tfsdk:"device_id"`
-	DhcpSnooping          DhcpSnoopingValue   `tfsdk:"dhcp_snooping"`
-	DhcpdConfig           DhcpdConfigValue    `tfsdk:"dhcpd_config"`
-	DisableAutoConfig     types.Bool          `tfsdk:"disable_auto_config"`
-	DnsServers            types.List          `tfsdk:"dns_servers"`
-	DnsSuffix             types.List          `tfsdk:"dns_suffix"`
-	ExtraRoutes           types.Map           `tfsdk:"extra_routes"`
-	ExtraRoutes6          types.Map           `tfsdk:"extra_routes6"`
-	Image1Url             types.String        `tfsdk:"image1_url"`
-	Image2Url             types.String        `tfsdk:"image2_url"`
-	Image3Url             types.String        `tfsdk:"image3_url"`
-	IpConfig              IpConfigValue       `tfsdk:"ip_config"`
-	LocalPortConfig       types.Map           `tfsdk:"local_port_config"`
-	Mac                   types.String        `tfsdk:"mac"`
-	Managed               types.Bool          `tfsdk:"managed"`
-	MapId                 types.String        `tfsdk:"map_id"`
-	MistConfigured        types.Bool          `tfsdk:"mist_configured"`
-	MistNac               MistNacValue        `tfsdk:"mist_nac"`
-	Model                 types.String        `tfsdk:"model"`
-	Name                  types.String        `tfsdk:"name"`
-	Networks              types.Map           `tfsdk:"networks"`
-	Notes                 types.String        `tfsdk:"notes"`
-	NtpServers            types.List          `tfsdk:"ntp_servers"`
-	OobIpConfig           OobIpConfigValue    `tfsdk:"oob_ip_config"`
-	OrgId                 types.String        `tfsdk:"org_id"`
-	OspfAreas             types.Map           `tfsdk:"ospf_areas"`
-	OspfConfig            OspfConfigValue     `tfsdk:"ospf_config"`
-	OtherIpConfigs        types.Map           `tfsdk:"other_ip_configs"`
-	PortConfig            types.Map           `tfsdk:"port_config"`
-	PortConfigOverwrite   types.Map           `tfsdk:"port_config_overwrite"`
-	PortMirroring         types.Map           `tfsdk:"port_mirroring"`
-	PortUsages            types.Map           `tfsdk:"port_usages"`
-	RadiusConfig          RadiusConfigValue   `tfsdk:"radius_config"`
-	RemoteSyslog          RemoteSyslogValue   `tfsdk:"remote_syslog"`
-	Role                  types.String        `tfsdk:"role"`
-	RouterId              types.String        `tfsdk:"router_id"`
-	RoutingPolicies       types.Map           `tfsdk:"routing_policies"`
-	Serial                types.String        `tfsdk:"serial"`
-	SiteId                types.String        `tfsdk:"site_id"`
-	SnmpConfig            SnmpConfigValue     `tfsdk:"snmp_config"`
-	StpConfig             StpConfigValue      `tfsdk:"stp_config"`
-	SwitchMgmt            SwitchMgmtValue     `tfsdk:"switch_mgmt"`
-	Type                  types.String        `tfsdk:"type"`
-	UseRouterIdAsSourceIp types.Bool          `tfsdk:"use_router_id_as_source_ip"`
-	Vars                  types.Map           `tfsdk:"vars"`
-	VirtualChassis        VirtualChassisValue `tfsdk:"virtual_chassis"`
-	VrfConfig             VrfConfigValue      `tfsdk:"vrf_config"`
-	VrfInstances          types.Map           `tfsdk:"vrf_instances"`
-	VrrpConfig            VrrpConfigValue     `tfsdk:"vrrp_config"`
-	X                     types.Float64       `tfsdk:"x"`
-	Y                     types.Float64       `tfsdk:"y"`
+	AclPolicies            types.List          `tfsdk:"acl_policies"`
+	AclTags                types.Map           `tfsdk:"acl_tags"`
+	AdditionalConfigCmds   types.List          `tfsdk:"additional_config_cmds"`
+	AoscxInternalVlanRange types.String        `tfsdk:"aoscx_internal_vlan_range"`
+	BgpConfig              types.Map           `tfsdk:"bgp_config"`
+	DefaultPortUsage       types.String        `tfsdk:"default_port_usage"`
+	DeviceId               types.String        `tfsdk:"device_id"`
+	DhcpSnooping           DhcpSnoopingValue   `tfsdk:"dhcp_snooping"`
+	DhcpdConfig            DhcpdConfigValue    `tfsdk:"dhcpd_config"`
+	DisableAutoConfig      types.Bool          `tfsdk:"disable_auto_config"`
+	DnsServers             types.List          `tfsdk:"dns_servers"`
+	DnsSuffix              types.List          `tfsdk:"dns_suffix"`
+	ExtraRoutes            types.Map           `tfsdk:"extra_routes"`
+	ExtraRoutes6           types.Map           `tfsdk:"extra_routes6"`
+	Image1Url              types.String        `tfsdk:"image1_url"`
+	Image2Url              types.String        `tfsdk:"image2_url"`
+	Image3Url              types.String        `tfsdk:"image3_url"`
+	IpConfig               IpConfigValue       `tfsdk:"ip_config"`
+	LocalPortConfig        types.Map           `tfsdk:"local_port_config"`
+	Mac                    types.String        `tfsdk:"mac"`
+	Managed                types.Bool          `tfsdk:"managed"`
+	MapId                  types.String        `tfsdk:"map_id"`
+	MistConfigured         types.Bool          `tfsdk:"mist_configured"`
+	MistNac                MistNacValue        `tfsdk:"mist_nac"`
+	Model                  types.String        `tfsdk:"model"`
+	Name                   types.String        `tfsdk:"name"`
+	Networks               types.Map           `tfsdk:"networks"`
+	Notes                  types.String        `tfsdk:"notes"`
+	NtpServers             types.List          `tfsdk:"ntp_servers"`
+	OobIpConfig            OobIpConfigValue    `tfsdk:"oob_ip_config"`
+	OrgId                  types.String        `tfsdk:"org_id"`
+	OspfAreas              types.Map           `tfsdk:"ospf_areas"`
+	OspfConfig             OspfConfigValue     `tfsdk:"ospf_config"`
+	OtherIpConfigs         types.Map           `tfsdk:"other_ip_configs"`
+	PortConfig             types.Map           `tfsdk:"port_config"`
+	PortConfigOverwrite    types.Map           `tfsdk:"port_config_overwrite"`
+	PortMirroring          types.Map           `tfsdk:"port_mirroring"`
+	PortUsages             types.Map           `tfsdk:"port_usages"`
+	RadiusConfig           RadiusConfigValue   `tfsdk:"radius_config"`
+	RemoteSyslog           RemoteSyslogValue   `tfsdk:"remote_syslog"`
+	Role                   types.String        `tfsdk:"role"`
+	RouterId               types.String        `tfsdk:"router_id"`
+	RoutingPolicies        types.Map           `tfsdk:"routing_policies"`
+	Serial                 types.String        `tfsdk:"serial"`
+	SiteId                 types.String        `tfsdk:"site_id"`
+	SnmpConfig             SnmpConfigValue     `tfsdk:"snmp_config"`
+	StpConfig              StpConfigValue      `tfsdk:"stp_config"`
+	SwitchMgmt             SwitchMgmtValue     `tfsdk:"switch_mgmt"`
+	Type                   types.String        `tfsdk:"type"`
+	UseRouterIdAsSourceIp  types.Bool          `tfsdk:"use_router_id_as_source_ip"`
+	Vars                   types.Map           `tfsdk:"vars"`
+	VirtualChassis         VirtualChassisValue `tfsdk:"virtual_chassis"`
+	VrfConfig              VrfConfigValue      `tfsdk:"vrf_config"`
+	VrfInstances           types.Map           `tfsdk:"vrf_instances"`
+	VrrpConfig             VrrpConfigValue     `tfsdk:"vrrp_config"`
+	X                      types.Float64       `tfsdk:"x"`
+	Y                      types.Float64       `tfsdk:"y"`
 }
 
 var _ basetypes.ObjectTypable = AclPoliciesType{}
@@ -12519,6 +12643,24 @@ func (t ExtraRoutesType) ValueFromObject(ctx context.Context, in basetypes.Objec
 			fmt.Sprintf(`preference expected to be basetypes.Int64Value, was: %T`, preferenceAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return nil, diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.Int64Value, was: %T`, tagAttribute))
+	}
+
 	viaAttribute, ok := attributes["via"]
 
 	if !ok {
@@ -12547,6 +12689,7 @@ func (t ExtraRoutesType) ValueFromObject(ctx context.Context, in basetypes.Objec
 		NextQualified: nextQualifiedVal,
 		NoResolve:     noResolveVal,
 		Preference:    preferenceVal,
+		Tag:           tagVal,
 		Via:           viaVal,
 		state:         attr.ValueStateKnown,
 	}, diags
@@ -12705,6 +12848,24 @@ func NewExtraRoutesValue(attributeTypes map[string]attr.Type, attributes map[str
 			fmt.Sprintf(`preference expected to be basetypes.Int64Value, was: %T`, preferenceAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return NewExtraRoutesValueUnknown(), diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.Int64Value, was: %T`, tagAttribute))
+	}
+
 	viaAttribute, ok := attributes["via"]
 
 	if !ok {
@@ -12733,6 +12894,7 @@ func NewExtraRoutesValue(attributeTypes map[string]attr.Type, attributes map[str
 		NextQualified: nextQualifiedVal,
 		NoResolve:     noResolveVal,
 		Preference:    preferenceVal,
+		Tag:           tagVal,
 		Via:           viaVal,
 		state:         attr.ValueStateKnown,
 	}, diags
@@ -12811,12 +12973,13 @@ type ExtraRoutesValue struct {
 	NextQualified basetypes.MapValue    `tfsdk:"next_qualified"`
 	NoResolve     basetypes.BoolValue   `tfsdk:"no_resolve"`
 	Preference    basetypes.Int64Value  `tfsdk:"preference"`
+	Tag           basetypes.Int64Value  `tfsdk:"tag"`
 	Via           basetypes.StringValue `tfsdk:"via"`
 	state         attr.ValueState
 }
 
 func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 6)
+	attrTypes := make(map[string]tftypes.Type, 7)
 
 	var val tftypes.Value
 	var err error
@@ -12828,13 +12991,14 @@ func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 	}.TerraformType(ctx)
 	attrTypes["no_resolve"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["preference"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["tag"] = basetypes.Int64Type{}.TerraformType(ctx)
 	attrTypes["via"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 6)
+		vals := make(map[string]tftypes.Value, 7)
 
 		val, err = v.Discard.ToTerraformValue(ctx)
 
@@ -12875,6 +13039,14 @@ func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 		}
 
 		vals["preference"] = val
+
+		val, err = v.Tag.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["tag"] = val
 
 		val, err = v.Via.ToTerraformValue(ctx)
 
@@ -12950,6 +13122,7 @@ func (v ExtraRoutesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVa
 		},
 		"no_resolve": basetypes.BoolType{},
 		"preference": basetypes.Int64Type{},
+		"tag":        basetypes.Int64Type{},
 		"via":        basetypes.StringType{},
 	}
 
@@ -12969,6 +13142,7 @@ func (v ExtraRoutesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVa
 			"next_qualified": nextQualified,
 			"no_resolve":     v.NoResolve,
 			"preference":     v.Preference,
+			"tag":            v.Tag,
 			"via":            v.Via,
 		})
 
@@ -13010,6 +13184,10 @@ func (v ExtraRoutesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Tag.Equal(other.Tag) {
+		return false
+	}
+
 	if !v.Via.Equal(other.Via) {
 		return false
 	}
@@ -13034,6 +13212,7 @@ func (v ExtraRoutesValue) AttributeTypes(ctx context.Context) map[string]attr.Ty
 		},
 		"no_resolve": basetypes.BoolType{},
 		"preference": basetypes.Int64Type{},
+		"tag":        basetypes.Int64Type{},
 		"via":        basetypes.StringType{},
 	}
 }
@@ -18975,6 +19154,24 @@ func (t MulticastType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 
 	attributes := in.Attributes()
 
+	disablePimAttribute, ok := attributes["disable_pim"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_pim is missing from object`)
+
+		return nil, diags
+	}
+
+	disablePimVal, ok := disablePimAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_pim expected to be basetypes.StringValue, was: %T`, disablePimAttribute))
+	}
+
 	enabledAttribute, ok := attributes["enabled"]
 
 	if !ok {
@@ -19016,6 +19213,7 @@ func (t MulticastType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 	}
 
 	return MulticastValue{
+		DisablePim:  disablePimVal,
 		Enabled:     enabledVal,
 		IgmpVersion: igmpVersionVal,
 		state:       attr.ValueStateKnown,
@@ -19085,6 +19283,24 @@ func NewMulticastValue(attributeTypes map[string]attr.Type, attributes map[strin
 		return NewMulticastValueUnknown(), diags
 	}
 
+	disablePimAttribute, ok := attributes["disable_pim"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_pim is missing from object`)
+
+		return NewMulticastValueUnknown(), diags
+	}
+
+	disablePimVal, ok := disablePimAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_pim expected to be basetypes.StringValue, was: %T`, disablePimAttribute))
+	}
+
 	enabledAttribute, ok := attributes["enabled"]
 
 	if !ok {
@@ -19126,6 +19342,7 @@ func NewMulticastValue(attributeTypes map[string]attr.Type, attributes map[strin
 	}
 
 	return MulticastValue{
+		DisablePim:  disablePimVal,
 		Enabled:     enabledVal,
 		IgmpVersion: igmpVersionVal,
 		state:       attr.ValueStateKnown,
@@ -19200,17 +19417,19 @@ func (t MulticastType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = MulticastValue{}
 
 type MulticastValue struct {
+	DisablePim  basetypes.StringValue `tfsdk:"disable_pim"`
 	Enabled     basetypes.BoolValue   `tfsdk:"enabled"`
 	IgmpVersion basetypes.StringValue `tfsdk:"igmp_version"`
 	state       attr.ValueState
 }
 
 func (v MulticastValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 2)
+	attrTypes := make(map[string]tftypes.Type, 3)
 
 	var val tftypes.Value
 	var err error
 
+	attrTypes["disable_pim"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["igmp_version"] = basetypes.StringType{}.TerraformType(ctx)
 
@@ -19218,7 +19437,15 @@ func (v MulticastValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 2)
+		vals := make(map[string]tftypes.Value, 3)
+
+		val, err = v.DisablePim.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["disable_pim"] = val
 
 		val, err = v.Enabled.ToTerraformValue(ctx)
 
@@ -19266,6 +19493,7 @@ func (v MulticastValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	var diags diag.Diagnostics
 
 	attributeTypes := map[string]attr.Type{
+		"disable_pim":  basetypes.StringType{},
 		"enabled":      basetypes.BoolType{},
 		"igmp_version": basetypes.StringType{},
 	}
@@ -19281,6 +19509,7 @@ func (v MulticastValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
+			"disable_pim":  v.DisablePim,
 			"enabled":      v.Enabled,
 			"igmp_version": v.IgmpVersion,
 		})
@@ -19301,6 +19530,10 @@ func (v MulticastValue) Equal(o attr.Value) bool {
 
 	if v.state != attr.ValueStateKnown {
 		return true
+	}
+
+	if !v.DisablePim.Equal(other.DisablePim) {
+		return false
 	}
 
 	if !v.Enabled.Equal(other.Enabled) {
@@ -19324,6 +19557,7 @@ func (v MulticastValue) Type(ctx context.Context) attr.Type {
 
 func (v MulticastValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
+		"disable_pim":  basetypes.StringType{},
 		"enabled":      basetypes.BoolType{},
 		"igmp_version": basetypes.StringType{},
 	}
@@ -19426,6 +19660,24 @@ func (t OobIpConfigType) ValueFromObject(ctx context.Context, in basetypes.Objec
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	node1Attribute, ok := attributes["node1"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`node1 is missing from object`)
+
+		return nil, diags
+	}
+
+	node1Val, ok := node1Attribute.(basetypes.ObjectValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`node1 expected to be basetypes.ObjectValue, was: %T`, node1Attribute))
+	}
+
 	typeAttribute, ok := attributes["type"]
 
 	if !ok {
@@ -19489,6 +19741,7 @@ func (t OobIpConfigType) ValueFromObject(ctx context.Context, in basetypes.Objec
 		Ip:                   ipVal,
 		Netmask:              netmaskVal,
 		Network:              networkVal,
+		Node1:                node1Val,
 		OobIpConfigType:      typeVal,
 		UseMgmtVrf:           useMgmtVrfVal,
 		UseMgmtVrfForHostOut: useMgmtVrfForHostOutVal,
@@ -19631,6 +19884,24 @@ func NewOobIpConfigValue(attributeTypes map[string]attr.Type, attributes map[str
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	node1Attribute, ok := attributes["node1"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`node1 is missing from object`)
+
+		return NewOobIpConfigValueUnknown(), diags
+	}
+
+	node1Val, ok := node1Attribute.(basetypes.ObjectValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`node1 expected to be basetypes.ObjectValue, was: %T`, node1Attribute))
+	}
+
 	typeAttribute, ok := attributes["type"]
 
 	if !ok {
@@ -19694,6 +19965,7 @@ func NewOobIpConfigValue(attributeTypes map[string]attr.Type, attributes map[str
 		Ip:                   ipVal,
 		Netmask:              netmaskVal,
 		Network:              networkVal,
+		Node1:                node1Val,
 		OobIpConfigType:      typeVal,
 		UseMgmtVrf:           useMgmtVrfVal,
 		UseMgmtVrfForHostOut: useMgmtVrfForHostOutVal,
@@ -19773,6 +20045,7 @@ type OobIpConfigValue struct {
 	Ip                   basetypes.StringValue `tfsdk:"ip"`
 	Netmask              basetypes.StringValue `tfsdk:"netmask"`
 	Network              basetypes.StringValue `tfsdk:"network"`
+	Node1                basetypes.ObjectValue `tfsdk:"node1"`
 	OobIpConfigType      basetypes.StringValue `tfsdk:"type"`
 	UseMgmtVrf           basetypes.BoolValue   `tfsdk:"use_mgmt_vrf"`
 	UseMgmtVrfForHostOut basetypes.BoolValue   `tfsdk:"use_mgmt_vrf_for_host_out"`
@@ -19780,7 +20053,7 @@ type OobIpConfigValue struct {
 }
 
 func (v OobIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 7)
+	attrTypes := make(map[string]tftypes.Type, 8)
 
 	var val tftypes.Value
 	var err error
@@ -19789,6 +20062,9 @@ func (v OobIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 	attrTypes["ip"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["netmask"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["node1"] = basetypes.ObjectType{
+		AttrTypes: Node1Value{}.AttributeTypes(ctx),
+	}.TerraformType(ctx)
 	attrTypes["type"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["use_mgmt_vrf"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["use_mgmt_vrf_for_host_out"] = basetypes.BoolType{}.TerraformType(ctx)
@@ -19797,7 +20073,7 @@ func (v OobIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 7)
+		vals := make(map[string]tftypes.Value, 8)
 
 		val, err = v.Gateway.ToTerraformValue(ctx)
 
@@ -19830,6 +20106,14 @@ func (v OobIpConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 		}
 
 		vals["network"] = val
+
+		val, err = v.Node1.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["node1"] = val
 
 		val, err = v.OobIpConfigType.ToTerraformValue(ctx)
 
@@ -19884,11 +20168,35 @@ func (v OobIpConfigValue) String() string {
 func (v OobIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
+	var node1 basetypes.ObjectValue
+
+	if v.Node1.IsNull() {
+		node1 = types.ObjectNull(
+			Node1Value{}.AttributeTypes(ctx),
+		)
+	}
+
+	if v.Node1.IsUnknown() {
+		node1 = types.ObjectUnknown(
+			Node1Value{}.AttributeTypes(ctx),
+		)
+	}
+
+	if !v.Node1.IsNull() && !v.Node1.IsUnknown() {
+		node1 = types.ObjectValueMust(
+			Node1Value{}.AttributeTypes(ctx),
+			v.Node1.Attributes(),
+		)
+	}
+
 	attributeTypes := map[string]attr.Type{
-		"gateway":                   basetypes.StringType{},
-		"ip":                        basetypes.StringType{},
-		"netmask":                   basetypes.StringType{},
-		"network":                   basetypes.StringType{},
+		"gateway": basetypes.StringType{},
+		"ip":      basetypes.StringType{},
+		"netmask": basetypes.StringType{},
+		"network": basetypes.StringType{},
+		"node1": basetypes.ObjectType{
+			AttrTypes: Node1Value{}.AttributeTypes(ctx),
+		},
 		"type":                      basetypes.StringType{},
 		"use_mgmt_vrf":              basetypes.BoolType{},
 		"use_mgmt_vrf_for_host_out": basetypes.BoolType{},
@@ -19909,6 +20217,7 @@ func (v OobIpConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVa
 			"ip":                        v.Ip,
 			"netmask":                   v.Netmask,
 			"network":                   v.Network,
+			"node1":                     node1,
 			"type":                      v.OobIpConfigType,
 			"use_mgmt_vrf":              v.UseMgmtVrf,
 			"use_mgmt_vrf_for_host_out": v.UseMgmtVrfForHostOut,
@@ -19948,6 +20257,10 @@ func (v OobIpConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Node1.Equal(other.Node1) {
+		return false
+	}
+
 	if !v.OobIpConfigType.Equal(other.OobIpConfigType) {
 		return false
 	}
@@ -19972,6 +20285,663 @@ func (v OobIpConfigValue) Type(ctx context.Context) attr.Type {
 }
 
 func (v OobIpConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"gateway": basetypes.StringType{},
+		"ip":      basetypes.StringType{},
+		"netmask": basetypes.StringType{},
+		"network": basetypes.StringType{},
+		"node1": basetypes.ObjectType{
+			AttrTypes: Node1Value{}.AttributeTypes(ctx),
+		},
+		"type":                      basetypes.StringType{},
+		"use_mgmt_vrf":              basetypes.BoolType{},
+		"use_mgmt_vrf_for_host_out": basetypes.BoolType{},
+	}
+}
+
+var _ basetypes.ObjectTypable = Node1Type{}
+
+type Node1Type struct {
+	basetypes.ObjectType
+}
+
+func (t Node1Type) Equal(o attr.Type) bool {
+	other, ok := o.(Node1Type)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t Node1Type) String() string {
+	return "Node1Type"
+}
+
+func (t Node1Type) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	gatewayAttribute, ok := attributes["gateway"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`gateway is missing from object`)
+
+		return nil, diags
+	}
+
+	gatewayVal, ok := gatewayAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`gateway expected to be basetypes.StringValue, was: %T`, gatewayAttribute))
+	}
+
+	ipAttribute, ok := attributes["ip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`ip is missing from object`)
+
+		return nil, diags
+	}
+
+	ipVal, ok := ipAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`ip expected to be basetypes.StringValue, was: %T`, ipAttribute))
+	}
+
+	netmaskAttribute, ok := attributes["netmask"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`netmask is missing from object`)
+
+		return nil, diags
+	}
+
+	netmaskVal, ok := netmaskAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`netmask expected to be basetypes.StringValue, was: %T`, netmaskAttribute))
+	}
+
+	networkAttribute, ok := attributes["network"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`network is missing from object`)
+
+		return nil, diags
+	}
+
+	networkVal, ok := networkAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return nil, diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	useMgmtVrfAttribute, ok := attributes["use_mgmt_vrf"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_mgmt_vrf is missing from object`)
+
+		return nil, diags
+	}
+
+	useMgmtVrfVal, ok := useMgmtVrfAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_mgmt_vrf expected to be basetypes.BoolValue, was: %T`, useMgmtVrfAttribute))
+	}
+
+	useMgmtVrfForHostOutAttribute, ok := attributes["use_mgmt_vrf_for_host_out"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_mgmt_vrf_for_host_out is missing from object`)
+
+		return nil, diags
+	}
+
+	useMgmtVrfForHostOutVal, ok := useMgmtVrfForHostOutAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_mgmt_vrf_for_host_out expected to be basetypes.BoolValue, was: %T`, useMgmtVrfForHostOutAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return Node1Value{
+		Gateway:              gatewayVal,
+		Ip:                   ipVal,
+		Netmask:              netmaskVal,
+		Network:              networkVal,
+		Node1Type:            typeVal,
+		UseMgmtVrf:           useMgmtVrfVal,
+		UseMgmtVrfForHostOut: useMgmtVrfForHostOutVal,
+		state:                attr.ValueStateKnown,
+	}, diags
+}
+
+func NewNode1ValueNull() Node1Value {
+	return Node1Value{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewNode1ValueUnknown() Node1Value {
+	return Node1Value{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewNode1Value(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (Node1Value, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing Node1Value Attribute Value",
+				"While creating a Node1Value value, a missing attribute value was detected. "+
+					"A Node1Value must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Node1Value Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid Node1Value Attribute Type",
+				"While creating a Node1Value value, an invalid attribute value was detected. "+
+					"A Node1Value must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Node1Value Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("Node1Value Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra Node1Value Attribute Value",
+				"While creating a Node1Value value, an extra attribute value was detected. "+
+					"A Node1Value must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra Node1Value Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewNode1ValueUnknown(), diags
+	}
+
+	gatewayAttribute, ok := attributes["gateway"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`gateway is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	gatewayVal, ok := gatewayAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`gateway expected to be basetypes.StringValue, was: %T`, gatewayAttribute))
+	}
+
+	ipAttribute, ok := attributes["ip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`ip is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	ipVal, ok := ipAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`ip expected to be basetypes.StringValue, was: %T`, ipAttribute))
+	}
+
+	netmaskAttribute, ok := attributes["netmask"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`netmask is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	netmaskVal, ok := netmaskAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`netmask expected to be basetypes.StringValue, was: %T`, netmaskAttribute))
+	}
+
+	networkAttribute, ok := attributes["network"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`network is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	networkVal, ok := networkAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	useMgmtVrfAttribute, ok := attributes["use_mgmt_vrf"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_mgmt_vrf is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	useMgmtVrfVal, ok := useMgmtVrfAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_mgmt_vrf expected to be basetypes.BoolValue, was: %T`, useMgmtVrfAttribute))
+	}
+
+	useMgmtVrfForHostOutAttribute, ok := attributes["use_mgmt_vrf_for_host_out"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`use_mgmt_vrf_for_host_out is missing from object`)
+
+		return NewNode1ValueUnknown(), diags
+	}
+
+	useMgmtVrfForHostOutVal, ok := useMgmtVrfForHostOutAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`use_mgmt_vrf_for_host_out expected to be basetypes.BoolValue, was: %T`, useMgmtVrfForHostOutAttribute))
+	}
+
+	if diags.HasError() {
+		return NewNode1ValueUnknown(), diags
+	}
+
+	return Node1Value{
+		Gateway:              gatewayVal,
+		Ip:                   ipVal,
+		Netmask:              netmaskVal,
+		Network:              networkVal,
+		Node1Type:            typeVal,
+		UseMgmtVrf:           useMgmtVrfVal,
+		UseMgmtVrfForHostOut: useMgmtVrfForHostOutVal,
+		state:                attr.ValueStateKnown,
+	}, diags
+}
+
+func NewNode1ValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) Node1Value {
+	object, diags := NewNode1Value(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewNode1ValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t Node1Type) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewNode1ValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewNode1ValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewNode1ValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewNode1ValueMust(Node1Value{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t Node1Type) ValueType(ctx context.Context) attr.Value {
+	return Node1Value{}
+}
+
+var _ basetypes.ObjectValuable = Node1Value{}
+
+type Node1Value struct {
+	Gateway              basetypes.StringValue `tfsdk:"gateway"`
+	Ip                   basetypes.StringValue `tfsdk:"ip"`
+	Netmask              basetypes.StringValue `tfsdk:"netmask"`
+	Network              basetypes.StringValue `tfsdk:"network"`
+	Node1Type            basetypes.StringValue `tfsdk:"type"`
+	UseMgmtVrf           basetypes.BoolValue   `tfsdk:"use_mgmt_vrf"`
+	UseMgmtVrfForHostOut basetypes.BoolValue   `tfsdk:"use_mgmt_vrf_for_host_out"`
+	state                attr.ValueState
+}
+
+func (v Node1Value) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 7)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["gateway"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["ip"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["netmask"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["type"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["use_mgmt_vrf"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["use_mgmt_vrf_for_host_out"] = basetypes.BoolType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 7)
+
+		val, err = v.Gateway.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["gateway"] = val
+
+		val, err = v.Ip.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["ip"] = val
+
+		val, err = v.Netmask.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["netmask"] = val
+
+		val, err = v.Network.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["network"] = val
+
+		val, err = v.Node1Type.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["type"] = val
+
+		val, err = v.UseMgmtVrf.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["use_mgmt_vrf"] = val
+
+		val, err = v.UseMgmtVrfForHostOut.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["use_mgmt_vrf_for_host_out"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v Node1Value) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v Node1Value) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v Node1Value) String() string {
+	return "Node1Value"
+}
+
+func (v Node1Value) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"gateway":                   basetypes.StringType{},
+		"ip":                        basetypes.StringType{},
+		"netmask":                   basetypes.StringType{},
+		"network":                   basetypes.StringType{},
+		"type":                      basetypes.StringType{},
+		"use_mgmt_vrf":              basetypes.BoolType{},
+		"use_mgmt_vrf_for_host_out": basetypes.BoolType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"gateway":                   v.Gateway,
+			"ip":                        v.Ip,
+			"netmask":                   v.Netmask,
+			"network":                   v.Network,
+			"type":                      v.Node1Type,
+			"use_mgmt_vrf":              v.UseMgmtVrf,
+			"use_mgmt_vrf_for_host_out": v.UseMgmtVrfForHostOut,
+		})
+
+	return objVal, diags
+}
+
+func (v Node1Value) Equal(o attr.Value) bool {
+	other, ok := o.(Node1Value)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Gateway.Equal(other.Gateway) {
+		return false
+	}
+
+	if !v.Ip.Equal(other.Ip) {
+		return false
+	}
+
+	if !v.Netmask.Equal(other.Netmask) {
+		return false
+	}
+
+	if !v.Network.Equal(other.Network) {
+		return false
+	}
+
+	if !v.Node1Type.Equal(other.Node1Type) {
+		return false
+	}
+
+	if !v.UseMgmtVrf.Equal(other.UseMgmtVrf) {
+		return false
+	}
+
+	if !v.UseMgmtVrfForHostOut.Equal(other.UseMgmtVrfForHostOut) {
+		return false
+	}
+
+	return true
+}
+
+func (v Node1Value) Type(ctx context.Context) attr.Type {
+	return Node1Type{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v Node1Value) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
 		"gateway":                   basetypes.StringType{},
 		"ip":                        basetypes.StringType{},
@@ -26077,6 +27047,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`inter_switch_link expected to be basetypes.BoolValue, was: %T`, interSwitchLinkAttribute))
 	}
 
+	keepSessionForIdleClientAttribute, ok := attributes["keep_session_for_idle_client"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`keep_session_for_idle_client is missing from object`)
+
+		return nil, diags
+	}
+
+	keepSessionForIdleClientVal, ok := keepSessionForIdleClientAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`keep_session_for_idle_client expected to be basetypes.BoolValue, was: %T`, keepSessionForIdleClientAttribute))
+	}
+
 	macAuthOnlyAttribute, ok := attributes["mac_auth_only"]
 
 	if !ok {
@@ -26147,6 +27135,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`mac_limit expected to be basetypes.StringValue, was: %T`, macLimitAttribute))
+	}
+
+	mcastRouterLinkAttribute, ok := attributes["mcast_router_link"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mcast_router_link is missing from object`)
+
+		return nil, diags
+	}
+
+	mcastRouterLinkVal, ok := mcastRouterLinkAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mcast_router_link expected to be basetypes.BoolValue, was: %T`, mcastRouterLinkAttribute))
 	}
 
 	modeAttribute, ok := attributes["mode"]
@@ -26621,10 +27627,12 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
+		KeepSessionForIdleClient:                 keepSessionForIdleClientVal,
 		MacAuthOnly:                              macAuthOnlyVal,
 		MacAuthPreferred:                         macAuthPreferredVal,
 		MacAuthProtocol:                          macAuthProtocolVal,
 		MacLimit:                                 macLimitVal,
+		McastRouterLink:                          mcastRouterLinkVal,
 		Mode:                                     modeVal,
 		Mtu:                                      mtuVal,
 		Networks:                                 networksVal,
@@ -27023,6 +28031,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 			fmt.Sprintf(`inter_switch_link expected to be basetypes.BoolValue, was: %T`, interSwitchLinkAttribute))
 	}
 
+	keepSessionForIdleClientAttribute, ok := attributes["keep_session_for_idle_client"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`keep_session_for_idle_client is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	keepSessionForIdleClientVal, ok := keepSessionForIdleClientAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`keep_session_for_idle_client expected to be basetypes.BoolValue, was: %T`, keepSessionForIdleClientAttribute))
+	}
+
 	macAuthOnlyAttribute, ok := attributes["mac_auth_only"]
 
 	if !ok {
@@ -27093,6 +28119,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`mac_limit expected to be basetypes.StringValue, was: %T`, macLimitAttribute))
+	}
+
+	mcastRouterLinkAttribute, ok := attributes["mcast_router_link"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mcast_router_link is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	mcastRouterLinkVal, ok := mcastRouterLinkAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mcast_router_link expected to be basetypes.BoolValue, was: %T`, mcastRouterLinkAttribute))
 	}
 
 	modeAttribute, ok := attributes["mode"]
@@ -27567,10 +28611,12 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
+		KeepSessionForIdleClient:                 keepSessionForIdleClientVal,
 		MacAuthOnly:                              macAuthOnlyVal,
 		MacAuthPreferred:                         macAuthPreferredVal,
 		MacAuthProtocol:                          macAuthProtocolVal,
 		MacLimit:                                 macLimitVal,
+		McastRouterLink:                          mcastRouterLinkVal,
 		Mode:                                     modeVal,
 		Mtu:                                      mtuVal,
 		Networks:                                 networksVal,
@@ -27685,10 +28731,12 @@ type PortUsagesValue struct {
 	GuestNetwork                             basetypes.StringValue `tfsdk:"guest_network"`
 	InterIsolationNetworkLink                basetypes.BoolValue   `tfsdk:"inter_isolation_network_link"`
 	InterSwitchLink                          basetypes.BoolValue   `tfsdk:"inter_switch_link"`
+	KeepSessionForIdleClient                 basetypes.BoolValue   `tfsdk:"keep_session_for_idle_client"`
 	MacAuthOnly                              basetypes.BoolValue   `tfsdk:"mac_auth_only"`
 	MacAuthPreferred                         basetypes.BoolValue   `tfsdk:"mac_auth_preferred"`
 	MacAuthProtocol                          basetypes.StringValue `tfsdk:"mac_auth_protocol"`
 	MacLimit                                 basetypes.StringValue `tfsdk:"mac_limit"`
+	McastRouterLink                          basetypes.BoolValue   `tfsdk:"mcast_router_link"`
 	Mode                                     basetypes.StringValue `tfsdk:"mode"`
 	Mtu                                      basetypes.StringValue `tfsdk:"mtu"`
 	Networks                                 basetypes.ListValue   `tfsdk:"networks"`
@@ -27718,7 +28766,7 @@ type PortUsagesValue struct {
 }
 
 func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 46)
+	attrTypes := make(map[string]tftypes.Type, 48)
 
 	var val tftypes.Value
 	var err error
@@ -27742,10 +28790,12 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	attrTypes["guest_network"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["inter_isolation_network_link"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["inter_switch_link"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["keep_session_for_idle_client"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_only"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_preferred"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_protocol"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["mac_limit"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["mcast_router_link"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mode"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["mtu"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["networks"] = basetypes.ListType{
@@ -27782,7 +28832,7 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 46)
+		vals := make(map[string]tftypes.Value, 48)
 
 		val, err = v.AllNetworks.ToTerraformValue(ctx)
 
@@ -27920,6 +28970,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 		vals["inter_switch_link"] = val
 
+		val, err = v.KeepSessionForIdleClient.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["keep_session_for_idle_client"] = val
+
 		val, err = v.MacAuthOnly.ToTerraformValue(ctx)
 
 		if err != nil {
@@ -27951,6 +29009,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["mac_limit"] = val
+
+		val, err = v.McastRouterLink.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["mcast_router_link"] = val
 
 		val, err = v.Mode.ToTerraformValue(ctx)
 
@@ -28264,10 +29330,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
+			"keep_session_for_idle_client": basetypes.BoolType{},
 			"mac_auth_only":                basetypes.BoolType{},
 			"mac_auth_preferred":           basetypes.BoolType{},
 			"mac_auth_protocol":            basetypes.StringType{},
 			"mac_limit":                    basetypes.StringType{},
+			"mcast_router_link":            basetypes.BoolType{},
 			"mode":                         basetypes.StringType{},
 			"mtu":                          basetypes.StringType{},
 			"networks": basetypes.ListType{
@@ -28335,10 +29403,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
+			"keep_session_for_idle_client": basetypes.BoolType{},
 			"mac_auth_only":                basetypes.BoolType{},
 			"mac_auth_preferred":           basetypes.BoolType{},
 			"mac_auth_protocol":            basetypes.StringType{},
 			"mac_limit":                    basetypes.StringType{},
+			"mcast_router_link":            basetypes.BoolType{},
 			"mode":                         basetypes.StringType{},
 			"mtu":                          basetypes.StringType{},
 			"networks": basetypes.ListType{
@@ -28393,10 +29463,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
+		"keep_session_for_idle_client": basetypes.BoolType{},
 		"mac_auth_only":                basetypes.BoolType{},
 		"mac_auth_preferred":           basetypes.BoolType{},
 		"mac_auth_protocol":            basetypes.StringType{},
 		"mac_limit":                    basetypes.StringType{},
+		"mcast_router_link":            basetypes.BoolType{},
 		"mode":                         basetypes.StringType{},
 		"mtu":                          basetypes.StringType{},
 		"networks": basetypes.ListType{
@@ -28458,10 +29530,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                                   v.GuestNetwork,
 			"inter_isolation_network_link":                    v.InterIsolationNetworkLink,
 			"inter_switch_link":                               v.InterSwitchLink,
+			"keep_session_for_idle_client":                    v.KeepSessionForIdleClient,
 			"mac_auth_only":                                   v.MacAuthOnly,
 			"mac_auth_preferred":                              v.MacAuthPreferred,
 			"mac_auth_protocol":                               v.MacAuthProtocol,
 			"mac_limit":                                       v.MacLimit,
+			"mcast_router_link":                               v.McastRouterLink,
 			"mode":                                            v.Mode,
 			"mtu":                                             v.Mtu,
 			"networks":                                        networksVal,
@@ -28575,6 +29649,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.KeepSessionForIdleClient.Equal(other.KeepSessionForIdleClient) {
+		return false
+	}
+
 	if !v.MacAuthOnly.Equal(other.MacAuthOnly) {
 		return false
 	}
@@ -28588,6 +29666,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.MacLimit.Equal(other.MacLimit) {
+		return false
+	}
+
+	if !v.McastRouterLink.Equal(other.McastRouterLink) {
 		return false
 	}
 
@@ -28723,10 +29805,12 @@ func (v PortUsagesValue) AttributeTypes(ctx context.Context) map[string]attr.Typ
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
+		"keep_session_for_idle_client": basetypes.BoolType{},
 		"mac_auth_only":                basetypes.BoolType{},
 		"mac_auth_preferred":           basetypes.BoolType{},
 		"mac_auth_protocol":            basetypes.StringType{},
 		"mac_limit":                    basetypes.StringType{},
+		"mcast_router_link":            basetypes.BoolType{},
 		"mode":                         basetypes.StringType{},
 		"mtu":                          basetypes.StringType{},
 		"networks": basetypes.ListType{
@@ -29614,6 +30698,24 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	noResolveRadiusHostnameAttribute, ok := attributes["no_resolve_radius_hostname"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`no_resolve_radius_hostname is missing from object`)
+
+		return nil, diags
+	}
+
+	noResolveRadiusHostnameVal, ok := noResolveRadiusHostnameAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`no_resolve_radius_hostname expected to be basetypes.BoolValue, was: %T`, noResolveRadiusHostnameAttribute))
+	}
+
 	sourceIpAttribute, ok := attributes["source_ip"]
 
 	if !ok {
@@ -29637,19 +30739,20 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 	}
 
 	return RadiusConfigValue{
-		AcctImmediateUpdate: acctImmediateUpdateVal,
-		AcctInterimInterval: acctInterimIntervalVal,
-		AcctServers:         acctServersVal,
-		AuthServerSelection: authServerSelectionVal,
-		AuthServers:         authServersVal,
-		AuthServersRetries:  authServersRetriesVal,
-		AuthServersTimeout:  authServersTimeoutVal,
-		CoaEnabled:          coaEnabledVal,
-		CoaPort:             coaPortVal,
-		FastDot1xTimers:     fastDot1xTimersVal,
-		Network:             networkVal,
-		SourceIp:            sourceIpVal,
-		state:               attr.ValueStateKnown,
+		AcctImmediateUpdate:     acctImmediateUpdateVal,
+		AcctInterimInterval:     acctInterimIntervalVal,
+		AcctServers:             acctServersVal,
+		AuthServerSelection:     authServerSelectionVal,
+		AuthServers:             authServersVal,
+		AuthServersRetries:      authServersRetriesVal,
+		AuthServersTimeout:      authServersTimeoutVal,
+		CoaEnabled:              coaEnabledVal,
+		CoaPort:                 coaPortVal,
+		FastDot1xTimers:         fastDot1xTimersVal,
+		Network:                 networkVal,
+		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
+		SourceIp:                sourceIpVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -29914,6 +31017,24 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	noResolveRadiusHostnameAttribute, ok := attributes["no_resolve_radius_hostname"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`no_resolve_radius_hostname is missing from object`)
+
+		return NewRadiusConfigValueUnknown(), diags
+	}
+
+	noResolveRadiusHostnameVal, ok := noResolveRadiusHostnameAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`no_resolve_radius_hostname expected to be basetypes.BoolValue, was: %T`, noResolveRadiusHostnameAttribute))
+	}
+
 	sourceIpAttribute, ok := attributes["source_ip"]
 
 	if !ok {
@@ -29937,19 +31058,20 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 	}
 
 	return RadiusConfigValue{
-		AcctImmediateUpdate: acctImmediateUpdateVal,
-		AcctInterimInterval: acctInterimIntervalVal,
-		AcctServers:         acctServersVal,
-		AuthServerSelection: authServerSelectionVal,
-		AuthServers:         authServersVal,
-		AuthServersRetries:  authServersRetriesVal,
-		AuthServersTimeout:  authServersTimeoutVal,
-		CoaEnabled:          coaEnabledVal,
-		CoaPort:             coaPortVal,
-		FastDot1xTimers:     fastDot1xTimersVal,
-		Network:             networkVal,
-		SourceIp:            sourceIpVal,
-		state:               attr.ValueStateKnown,
+		AcctImmediateUpdate:     acctImmediateUpdateVal,
+		AcctInterimInterval:     acctInterimIntervalVal,
+		AcctServers:             acctServersVal,
+		AuthServerSelection:     authServerSelectionVal,
+		AuthServers:             authServersVal,
+		AuthServersRetries:      authServersRetriesVal,
+		AuthServersTimeout:      authServersTimeoutVal,
+		CoaEnabled:              coaEnabledVal,
+		CoaPort:                 coaPortVal,
+		FastDot1xTimers:         fastDot1xTimersVal,
+		Network:                 networkVal,
+		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
+		SourceIp:                sourceIpVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -30021,23 +31143,24 @@ func (t RadiusConfigType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = RadiusConfigValue{}
 
 type RadiusConfigValue struct {
-	AcctImmediateUpdate basetypes.BoolValue   `tfsdk:"acct_immediate_update"`
-	AcctInterimInterval basetypes.Int64Value  `tfsdk:"acct_interim_interval"`
-	AcctServers         basetypes.ListValue   `tfsdk:"acct_servers"`
-	AuthServerSelection basetypes.StringValue `tfsdk:"auth_server_selection"`
-	AuthServers         basetypes.ListValue   `tfsdk:"auth_servers"`
-	AuthServersRetries  basetypes.Int64Value  `tfsdk:"auth_servers_retries"`
-	AuthServersTimeout  basetypes.Int64Value  `tfsdk:"auth_servers_timeout"`
-	CoaEnabled          basetypes.BoolValue   `tfsdk:"coa_enabled"`
-	CoaPort             basetypes.StringValue `tfsdk:"coa_port"`
-	FastDot1xTimers     basetypes.BoolValue   `tfsdk:"fast_dot1x_timers"`
-	Network             basetypes.StringValue `tfsdk:"network"`
-	SourceIp            basetypes.StringValue `tfsdk:"source_ip"`
-	state               attr.ValueState
+	AcctImmediateUpdate     basetypes.BoolValue   `tfsdk:"acct_immediate_update"`
+	AcctInterimInterval     basetypes.Int64Value  `tfsdk:"acct_interim_interval"`
+	AcctServers             basetypes.ListValue   `tfsdk:"acct_servers"`
+	AuthServerSelection     basetypes.StringValue `tfsdk:"auth_server_selection"`
+	AuthServers             basetypes.ListValue   `tfsdk:"auth_servers"`
+	AuthServersRetries      basetypes.Int64Value  `tfsdk:"auth_servers_retries"`
+	AuthServersTimeout      basetypes.Int64Value  `tfsdk:"auth_servers_timeout"`
+	CoaEnabled              basetypes.BoolValue   `tfsdk:"coa_enabled"`
+	CoaPort                 basetypes.StringValue `tfsdk:"coa_port"`
+	FastDot1xTimers         basetypes.BoolValue   `tfsdk:"fast_dot1x_timers"`
+	Network                 basetypes.StringValue `tfsdk:"network"`
+	NoResolveRadiusHostname basetypes.BoolValue   `tfsdk:"no_resolve_radius_hostname"`
+	SourceIp                basetypes.StringValue `tfsdk:"source_ip"`
+	state                   attr.ValueState
 }
 
 func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 12)
+	attrTypes := make(map[string]tftypes.Type, 13)
 
 	var val tftypes.Value
 	var err error
@@ -30057,13 +31180,14 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 	attrTypes["coa_port"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["fast_dot1x_timers"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["no_resolve_radius_hostname"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["source_ip"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 12)
+		vals := make(map[string]tftypes.Value, 13)
 
 		val, err = v.AcctImmediateUpdate.ToTerraformValue(ctx)
 
@@ -30152,6 +31276,14 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 		}
 
 		vals["network"] = val
+
+		val, err = v.NoResolveRadiusHostname.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["no_resolve_radius_hostname"] = val
 
 		val, err = v.SourceIp.ToTerraformValue(ctx)
 
@@ -30258,13 +31390,14 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 		"auth_servers": basetypes.ListType{
 			ElemType: AuthServersValue{}.Type(ctx),
 		},
-		"auth_servers_retries": basetypes.Int64Type{},
-		"auth_servers_timeout": basetypes.Int64Type{},
-		"coa_enabled":          basetypes.BoolType{},
-		"coa_port":             basetypes.StringType{},
-		"fast_dot1x_timers":    basetypes.BoolType{},
-		"network":              basetypes.StringType{},
-		"source_ip":            basetypes.StringType{},
+		"auth_servers_retries":       basetypes.Int64Type{},
+		"auth_servers_timeout":       basetypes.Int64Type{},
+		"coa_enabled":                basetypes.BoolType{},
+		"coa_port":                   basetypes.StringType{},
+		"fast_dot1x_timers":          basetypes.BoolType{},
+		"network":                    basetypes.StringType{},
+		"no_resolve_radius_hostname": basetypes.BoolType{},
+		"source_ip":                  basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -30278,18 +31411,19 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"acct_immediate_update": v.AcctImmediateUpdate,
-			"acct_interim_interval": v.AcctInterimInterval,
-			"acct_servers":          acctServers,
-			"auth_server_selection": v.AuthServerSelection,
-			"auth_servers":          authServers,
-			"auth_servers_retries":  v.AuthServersRetries,
-			"auth_servers_timeout":  v.AuthServersTimeout,
-			"coa_enabled":           v.CoaEnabled,
-			"coa_port":              v.CoaPort,
-			"fast_dot1x_timers":     v.FastDot1xTimers,
-			"network":               v.Network,
-			"source_ip":             v.SourceIp,
+			"acct_immediate_update":      v.AcctImmediateUpdate,
+			"acct_interim_interval":      v.AcctInterimInterval,
+			"acct_servers":               acctServers,
+			"auth_server_selection":      v.AuthServerSelection,
+			"auth_servers":               authServers,
+			"auth_servers_retries":       v.AuthServersRetries,
+			"auth_servers_timeout":       v.AuthServersTimeout,
+			"coa_enabled":                v.CoaEnabled,
+			"coa_port":                   v.CoaPort,
+			"fast_dot1x_timers":          v.FastDot1xTimers,
+			"network":                    v.Network,
+			"no_resolve_radius_hostname": v.NoResolveRadiusHostname,
+			"source_ip":                  v.SourceIp,
 		})
 
 	return objVal, diags
@@ -30354,6 +31488,10 @@ func (v RadiusConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.NoResolveRadiusHostname.Equal(other.NoResolveRadiusHostname) {
+		return false
+	}
+
 	if !v.SourceIp.Equal(other.SourceIp) {
 		return false
 	}
@@ -30380,13 +31518,14 @@ func (v RadiusConfigValue) AttributeTypes(ctx context.Context) map[string]attr.T
 		"auth_servers": basetypes.ListType{
 			ElemType: AuthServersValue{}.Type(ctx),
 		},
-		"auth_servers_retries": basetypes.Int64Type{},
-		"auth_servers_timeout": basetypes.Int64Type{},
-		"coa_enabled":          basetypes.BoolType{},
-		"coa_port":             basetypes.StringType{},
-		"fast_dot1x_timers":    basetypes.BoolType{},
-		"network":              basetypes.StringType{},
-		"source_ip":            basetypes.StringType{},
+		"auth_servers_retries":       basetypes.Int64Type{},
+		"auth_servers_timeout":       basetypes.Int64Type{},
+		"coa_enabled":                basetypes.BoolType{},
+		"coa_port":                   basetypes.StringType{},
+		"fast_dot1x_timers":          basetypes.BoolType{},
+		"network":                    basetypes.StringType{},
+		"no_resolve_radius_hostname": basetypes.BoolType{},
+		"source_ip":                  basetypes.StringType{},
 	}
 }
 
@@ -37041,6 +38180,24 @@ func (t MatchingType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 			fmt.Sprintf(`protocol expected to be basetypes.ListValue, was: %T`, protocolAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return nil, diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.ListValue, was: %T`, tagAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
@@ -37050,6 +38207,7 @@ func (t MatchingType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 		Community: communityVal,
 		Prefix:    prefixVal,
 		Protocol:  protocolVal,
+		Tag:       tagVal,
 		state:     attr.ValueStateKnown,
 	}, diags
 }
@@ -37189,6 +38347,24 @@ func NewMatchingValue(attributeTypes map[string]attr.Type, attributes map[string
 			fmt.Sprintf(`protocol expected to be basetypes.ListValue, was: %T`, protocolAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return NewMatchingValueUnknown(), diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.ListValue, was: %T`, tagAttribute))
+	}
+
 	if diags.HasError() {
 		return NewMatchingValueUnknown(), diags
 	}
@@ -37198,6 +38374,7 @@ func NewMatchingValue(attributeTypes map[string]attr.Type, attributes map[string
 		Community: communityVal,
 		Prefix:    prefixVal,
 		Protocol:  protocolVal,
+		Tag:       tagVal,
 		state:     attr.ValueStateKnown,
 	}, diags
 }
@@ -37274,11 +38451,12 @@ type MatchingValue struct {
 	Community basetypes.ListValue `tfsdk:"community"`
 	Prefix    basetypes.ListValue `tfsdk:"prefix"`
 	Protocol  basetypes.ListValue `tfsdk:"protocol"`
+	Tag       basetypes.ListValue `tfsdk:"tag"`
 	state     attr.ValueState
 }
 
 func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 4)
+	attrTypes := make(map[string]tftypes.Type, 5)
 
 	var val tftypes.Value
 	var err error
@@ -37295,12 +38473,15 @@ func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 	attrTypes["protocol"] = basetypes.ListType{
 		ElemType: types.StringType,
 	}.TerraformType(ctx)
+	attrTypes["tag"] = basetypes.ListType{
+		ElemType: types.Int64Type,
+	}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 4)
+		vals := make(map[string]tftypes.Value, 5)
 
 		val, err = v.AsPath.ToTerraformValue(ctx)
 
@@ -37333,6 +38514,14 @@ func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 		}
 
 		vals["protocol"] = val
+
+		val, err = v.Tag.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["tag"] = val
 
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
@@ -37389,6 +38578,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -37417,6 +38609,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			},
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
+			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
 			},
 		}), diags
 	}
@@ -37447,6 +38642,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -37476,6 +38674,41 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
+		}), diags
+	}
+
+	var tagVal basetypes.ListValue
+	switch {
+	case v.Tag.IsUnknown():
+		tagVal = types.ListUnknown(types.Int64Type)
+	case v.Tag.IsNull():
+		tagVal = types.ListNull(types.Int64Type)
+	default:
+		var d diag.Diagnostics
+		tagVal, d = types.ListValue(types.Int64Type, v.Tag.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"as_path": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"community": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"prefix": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"protocol": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -37491,6 +38724,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 		},
 		"protocol": basetypes.ListType{
 			ElemType: types.StringType,
+		},
+		"tag": basetypes.ListType{
+			ElemType: types.Int64Type,
 		},
 	}
 
@@ -37509,6 +38745,7 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"community": communityVal,
 			"prefix":    prefixVal,
 			"protocol":  protocolVal,
+			"tag":       tagVal,
 		})
 
 	return objVal, diags
@@ -37545,6 +38782,10 @@ func (v MatchingValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Tag.Equal(other.Tag) {
+		return false
+	}
+
 	return true
 }
 
@@ -37569,6 +38810,9 @@ func (v MatchingValue) AttributeTypes(ctx context.Context) map[string]attr.Type 
 		},
 		"protocol": basetypes.ListType{
 			ElemType: types.StringType,
+		},
+		"tag": basetypes.ListType{
+			ElemType: types.Int64Type,
 		},
 	}
 }
@@ -48238,6 +49482,24 @@ func (t SwitchMgmtType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`disable_oob_down_alarm expected to be basetypes.BoolValue, was: %T`, disableOobDownAlarmAttribute))
 	}
 
+	enableHwResourceMonitorAttribute, ok := attributes["enable_hw_resource_monitor"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enable_hw_resource_monitor is missing from object`)
+
+		return nil, diags
+	}
+
+	enableHwResourceMonitorVal, ok := enableHwResourceMonitorAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enable_hw_resource_monitor expected to be basetypes.BoolValue, was: %T`, enableHwResourceMonitorAttribute))
+	}
+
 	fipsEnabledAttribute, ok := attributes["fips_enabled"]
 
 	if !ok {
@@ -48423,23 +49685,24 @@ func (t SwitchMgmtType) ValueFromObject(ctx context.Context, in basetypes.Object
 	}
 
 	return SwitchMgmtValue{
-		ApAffinityThreshold:   apAffinityThresholdVal,
-		CliBanner:             cliBannerVal,
-		CliIdleTimeout:        cliIdleTimeoutVal,
-		ConfigRevertTimer:     configRevertTimerVal,
-		DhcpOptionFqdn:        dhcpOptionFqdnVal,
-		DisableOobDownAlarm:   disableOobDownAlarmVal,
-		FipsEnabled:           fipsEnabledVal,
-		LocalAccounts:         localAccountsVal,
-		MxedgeProxyHost:       mxedgeProxyHostVal,
-		MxedgeProxyPort:       mxedgeProxyPortVal,
-		ProtectRe:             protectReVal,
-		Radius:                radiusVal,
-		RemoveExistingConfigs: removeExistingConfigsVal,
-		RootPassword:          rootPasswordVal,
-		Tacacs:                tacacsVal,
-		UseMxedgeProxy:        useMxedgeProxyVal,
-		state:                 attr.ValueStateKnown,
+		ApAffinityThreshold:     apAffinityThresholdVal,
+		CliBanner:               cliBannerVal,
+		CliIdleTimeout:          cliIdleTimeoutVal,
+		ConfigRevertTimer:       configRevertTimerVal,
+		DhcpOptionFqdn:          dhcpOptionFqdnVal,
+		DisableOobDownAlarm:     disableOobDownAlarmVal,
+		EnableHwResourceMonitor: enableHwResourceMonitorVal,
+		FipsEnabled:             fipsEnabledVal,
+		LocalAccounts:           localAccountsVal,
+		MxedgeProxyHost:         mxedgeProxyHostVal,
+		MxedgeProxyPort:         mxedgeProxyPortVal,
+		ProtectRe:               protectReVal,
+		Radius:                  radiusVal,
+		RemoveExistingConfigs:   removeExistingConfigsVal,
+		RootPassword:            rootPasswordVal,
+		Tacacs:                  tacacsVal,
+		UseMxedgeProxy:          useMxedgeProxyVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -48614,6 +49877,24 @@ func NewSwitchMgmtValue(attributeTypes map[string]attr.Type, attributes map[stri
 			fmt.Sprintf(`disable_oob_down_alarm expected to be basetypes.BoolValue, was: %T`, disableOobDownAlarmAttribute))
 	}
 
+	enableHwResourceMonitorAttribute, ok := attributes["enable_hw_resource_monitor"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enable_hw_resource_monitor is missing from object`)
+
+		return NewSwitchMgmtValueUnknown(), diags
+	}
+
+	enableHwResourceMonitorVal, ok := enableHwResourceMonitorAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enable_hw_resource_monitor expected to be basetypes.BoolValue, was: %T`, enableHwResourceMonitorAttribute))
+	}
+
 	fipsEnabledAttribute, ok := attributes["fips_enabled"]
 
 	if !ok {
@@ -48799,23 +50080,24 @@ func NewSwitchMgmtValue(attributeTypes map[string]attr.Type, attributes map[stri
 	}
 
 	return SwitchMgmtValue{
-		ApAffinityThreshold:   apAffinityThresholdVal,
-		CliBanner:             cliBannerVal,
-		CliIdleTimeout:        cliIdleTimeoutVal,
-		ConfigRevertTimer:     configRevertTimerVal,
-		DhcpOptionFqdn:        dhcpOptionFqdnVal,
-		DisableOobDownAlarm:   disableOobDownAlarmVal,
-		FipsEnabled:           fipsEnabledVal,
-		LocalAccounts:         localAccountsVal,
-		MxedgeProxyHost:       mxedgeProxyHostVal,
-		MxedgeProxyPort:       mxedgeProxyPortVal,
-		ProtectRe:             protectReVal,
-		Radius:                radiusVal,
-		RemoveExistingConfigs: removeExistingConfigsVal,
-		RootPassword:          rootPasswordVal,
-		Tacacs:                tacacsVal,
-		UseMxedgeProxy:        useMxedgeProxyVal,
-		state:                 attr.ValueStateKnown,
+		ApAffinityThreshold:     apAffinityThresholdVal,
+		CliBanner:               cliBannerVal,
+		CliIdleTimeout:          cliIdleTimeoutVal,
+		ConfigRevertTimer:       configRevertTimerVal,
+		DhcpOptionFqdn:          dhcpOptionFqdnVal,
+		DisableOobDownAlarm:     disableOobDownAlarmVal,
+		EnableHwResourceMonitor: enableHwResourceMonitorVal,
+		FipsEnabled:             fipsEnabledVal,
+		LocalAccounts:           localAccountsVal,
+		MxedgeProxyHost:         mxedgeProxyHostVal,
+		MxedgeProxyPort:         mxedgeProxyPortVal,
+		ProtectRe:               protectReVal,
+		Radius:                  radiusVal,
+		RemoveExistingConfigs:   removeExistingConfigsVal,
+		RootPassword:            rootPasswordVal,
+		Tacacs:                  tacacsVal,
+		UseMxedgeProxy:          useMxedgeProxyVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -48887,27 +50169,28 @@ func (t SwitchMgmtType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = SwitchMgmtValue{}
 
 type SwitchMgmtValue struct {
-	ApAffinityThreshold   basetypes.Int64Value  `tfsdk:"ap_affinity_threshold"`
-	CliBanner             basetypes.StringValue `tfsdk:"cli_banner"`
-	CliIdleTimeout        basetypes.Int64Value  `tfsdk:"cli_idle_timeout"`
-	ConfigRevertTimer     basetypes.Int64Value  `tfsdk:"config_revert_timer"`
-	DhcpOptionFqdn        basetypes.BoolValue   `tfsdk:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   basetypes.BoolValue   `tfsdk:"disable_oob_down_alarm"`
-	FipsEnabled           basetypes.BoolValue   `tfsdk:"fips_enabled"`
-	LocalAccounts         basetypes.MapValue    `tfsdk:"local_accounts"`
-	MxedgeProxyHost       basetypes.StringValue `tfsdk:"mxedge_proxy_host"`
-	MxedgeProxyPort       basetypes.StringValue `tfsdk:"mxedge_proxy_port"`
-	ProtectRe             basetypes.ObjectValue `tfsdk:"protect_re"`
-	Radius                basetypes.ObjectValue `tfsdk:"radius"`
-	RemoveExistingConfigs basetypes.BoolValue   `tfsdk:"remove_existing_configs"`
-	RootPassword          basetypes.StringValue `tfsdk:"root_password"`
-	Tacacs                basetypes.ObjectValue `tfsdk:"tacacs"`
-	UseMxedgeProxy        basetypes.BoolValue   `tfsdk:"use_mxedge_proxy"`
-	state                 attr.ValueState
+	ApAffinityThreshold     basetypes.Int64Value  `tfsdk:"ap_affinity_threshold"`
+	CliBanner               basetypes.StringValue `tfsdk:"cli_banner"`
+	CliIdleTimeout          basetypes.Int64Value  `tfsdk:"cli_idle_timeout"`
+	ConfigRevertTimer       basetypes.Int64Value  `tfsdk:"config_revert_timer"`
+	DhcpOptionFqdn          basetypes.BoolValue   `tfsdk:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     basetypes.BoolValue   `tfsdk:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor basetypes.BoolValue   `tfsdk:"enable_hw_resource_monitor"`
+	FipsEnabled             basetypes.BoolValue   `tfsdk:"fips_enabled"`
+	LocalAccounts           basetypes.MapValue    `tfsdk:"local_accounts"`
+	MxedgeProxyHost         basetypes.StringValue `tfsdk:"mxedge_proxy_host"`
+	MxedgeProxyPort         basetypes.StringValue `tfsdk:"mxedge_proxy_port"`
+	ProtectRe               basetypes.ObjectValue `tfsdk:"protect_re"`
+	Radius                  basetypes.ObjectValue `tfsdk:"radius"`
+	RemoveExistingConfigs   basetypes.BoolValue   `tfsdk:"remove_existing_configs"`
+	RootPassword            basetypes.StringValue `tfsdk:"root_password"`
+	Tacacs                  basetypes.ObjectValue `tfsdk:"tacacs"`
+	UseMxedgeProxy          basetypes.BoolValue   `tfsdk:"use_mxedge_proxy"`
+	state                   attr.ValueState
 }
 
 func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 16)
+	attrTypes := make(map[string]tftypes.Type, 17)
 
 	var val tftypes.Value
 	var err error
@@ -48918,6 +50201,7 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	attrTypes["config_revert_timer"] = basetypes.Int64Type{}.TerraformType(ctx)
 	attrTypes["dhcp_option_fqdn"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["disable_oob_down_alarm"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["enable_hw_resource_monitor"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["fips_enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["local_accounts"] = basetypes.MapType{
 		ElemType: LocalAccountsValue{}.Type(ctx),
@@ -48941,7 +50225,7 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 16)
+		vals := make(map[string]tftypes.Value, 17)
 
 		val, err = v.ApAffinityThreshold.ToTerraformValue(ctx)
 
@@ -48990,6 +50274,14 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["disable_oob_down_alarm"] = val
+
+		val, err = v.EnableHwResourceMonitor.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["enable_hw_resource_monitor"] = val
 
 		val, err = v.FipsEnabled.ToTerraformValue(ctx)
 
@@ -49193,13 +50485,14 @@ func (v SwitchMgmtValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 	}
 
 	attributeTypes := map[string]attr.Type{
-		"ap_affinity_threshold":  basetypes.Int64Type{},
-		"cli_banner":             basetypes.StringType{},
-		"cli_idle_timeout":       basetypes.Int64Type{},
-		"config_revert_timer":    basetypes.Int64Type{},
-		"dhcp_option_fqdn":       basetypes.BoolType{},
-		"disable_oob_down_alarm": basetypes.BoolType{},
-		"fips_enabled":           basetypes.BoolType{},
+		"ap_affinity_threshold":      basetypes.Int64Type{},
+		"cli_banner":                 basetypes.StringType{},
+		"cli_idle_timeout":           basetypes.Int64Type{},
+		"config_revert_timer":        basetypes.Int64Type{},
+		"dhcp_option_fqdn":           basetypes.BoolType{},
+		"disable_oob_down_alarm":     basetypes.BoolType{},
+		"enable_hw_resource_monitor": basetypes.BoolType{},
+		"fips_enabled":               basetypes.BoolType{},
 		"local_accounts": basetypes.MapType{
 			ElemType: LocalAccountsValue{}.Type(ctx),
 		},
@@ -49230,22 +50523,23 @@ func (v SwitchMgmtValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"ap_affinity_threshold":   v.ApAffinityThreshold,
-			"cli_banner":              v.CliBanner,
-			"cli_idle_timeout":        v.CliIdleTimeout,
-			"config_revert_timer":     v.ConfigRevertTimer,
-			"dhcp_option_fqdn":        v.DhcpOptionFqdn,
-			"disable_oob_down_alarm":  v.DisableOobDownAlarm,
-			"fips_enabled":            v.FipsEnabled,
-			"local_accounts":          localAccounts,
-			"mxedge_proxy_host":       v.MxedgeProxyHost,
-			"mxedge_proxy_port":       v.MxedgeProxyPort,
-			"protect_re":              protectRe,
-			"radius":                  radius,
-			"remove_existing_configs": v.RemoveExistingConfigs,
-			"root_password":           v.RootPassword,
-			"tacacs":                  tacacs,
-			"use_mxedge_proxy":        v.UseMxedgeProxy,
+			"ap_affinity_threshold":      v.ApAffinityThreshold,
+			"cli_banner":                 v.CliBanner,
+			"cli_idle_timeout":           v.CliIdleTimeout,
+			"config_revert_timer":        v.ConfigRevertTimer,
+			"dhcp_option_fqdn":           v.DhcpOptionFqdn,
+			"disable_oob_down_alarm":     v.DisableOobDownAlarm,
+			"enable_hw_resource_monitor": v.EnableHwResourceMonitor,
+			"fips_enabled":               v.FipsEnabled,
+			"local_accounts":             localAccounts,
+			"mxedge_proxy_host":          v.MxedgeProxyHost,
+			"mxedge_proxy_port":          v.MxedgeProxyPort,
+			"protect_re":                 protectRe,
+			"radius":                     radius,
+			"remove_existing_configs":    v.RemoveExistingConfigs,
+			"root_password":              v.RootPassword,
+			"tacacs":                     tacacs,
+			"use_mxedge_proxy":           v.UseMxedgeProxy,
 		})
 
 	return objVal, diags
@@ -49287,6 +50581,10 @@ func (v SwitchMgmtValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.DisableOobDownAlarm.Equal(other.DisableOobDownAlarm) {
+		return false
+	}
+
+	if !v.EnableHwResourceMonitor.Equal(other.EnableHwResourceMonitor) {
 		return false
 	}
 
@@ -49343,13 +50641,14 @@ func (v SwitchMgmtValue) Type(ctx context.Context) attr.Type {
 
 func (v SwitchMgmtValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
-		"ap_affinity_threshold":  basetypes.Int64Type{},
-		"cli_banner":             basetypes.StringType{},
-		"cli_idle_timeout":       basetypes.Int64Type{},
-		"config_revert_timer":    basetypes.Int64Type{},
-		"dhcp_option_fqdn":       basetypes.BoolType{},
-		"disable_oob_down_alarm": basetypes.BoolType{},
-		"fips_enabled":           basetypes.BoolType{},
+		"ap_affinity_threshold":      basetypes.Int64Type{},
+		"cli_banner":                 basetypes.StringType{},
+		"cli_idle_timeout":           basetypes.Int64Type{},
+		"config_revert_timer":        basetypes.Int64Type{},
+		"dhcp_option_fqdn":           basetypes.BoolType{},
+		"disable_oob_down_alarm":     basetypes.BoolType{},
+		"enable_hw_resource_monitor": basetypes.BoolType{},
+		"fips_enabled":               basetypes.BoolType{},
 		"local_accounts": basetypes.MapType{
 			ElemType: LocalAccountsValue{}.Type(ctx),
 		},
@@ -54464,12 +55763,31 @@ func (t VrfConfigType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
 	}
 
+	vrfsAttribute, ok := attributes["vrfs"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`vrfs is missing from object`)
+
+		return nil, diags
+	}
+
+	vrfsVal, ok := vrfsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`vrfs expected to be basetypes.MapValue, was: %T`, vrfsAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
 
 	return VrfConfigValue{
 		Enabled: enabledVal,
+		Vrfs:    vrfsVal,
 		state:   attr.ValueStateKnown,
 	}, diags
 }
@@ -54555,12 +55873,31 @@ func NewVrfConfigValue(attributeTypes map[string]attr.Type, attributes map[strin
 			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
 	}
 
+	vrfsAttribute, ok := attributes["vrfs"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`vrfs is missing from object`)
+
+		return NewVrfConfigValueUnknown(), diags
+	}
+
+	vrfsVal, ok := vrfsAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`vrfs expected to be basetypes.MapValue, was: %T`, vrfsAttribute))
+	}
+
 	if diags.HasError() {
 		return NewVrfConfigValueUnknown(), diags
 	}
 
 	return VrfConfigValue{
 		Enabled: enabledVal,
+		Vrfs:    vrfsVal,
 		state:   attr.ValueStateKnown,
 	}, diags
 }
@@ -54634,22 +55971,26 @@ var _ basetypes.ObjectValuable = VrfConfigValue{}
 
 type VrfConfigValue struct {
 	Enabled basetypes.BoolValue `tfsdk:"enabled"`
+	Vrfs    basetypes.MapValue  `tfsdk:"vrfs"`
 	state   attr.ValueState
 }
 
 func (v VrfConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 1)
+	attrTypes := make(map[string]tftypes.Type, 2)
 
 	var val tftypes.Value
 	var err error
 
 	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["vrfs"] = basetypes.MapType{
+		ElemType: VrfsValue{}.Type(ctx),
+	}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 1)
+		vals := make(map[string]tftypes.Value, 2)
 
 		val, err = v.Enabled.ToTerraformValue(ctx)
 
@@ -54658,6 +55999,14 @@ func (v VrfConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 		}
 
 		vals["enabled"] = val
+
+		val, err = v.Vrfs.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["vrfs"] = val
 
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
@@ -54688,8 +56037,40 @@ func (v VrfConfigValue) String() string {
 func (v VrfConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
+	vrfs := types.MapValueMust(
+		VrfsType{
+			basetypes.ObjectType{
+				AttrTypes: VrfsValue{}.AttributeTypes(ctx),
+			},
+		},
+		v.Vrfs.Elements(),
+	)
+
+	if v.Vrfs.IsNull() {
+		vrfs = types.MapNull(
+			VrfsType{
+				basetypes.ObjectType{
+					AttrTypes: VrfsValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
+	if v.Vrfs.IsUnknown() {
+		vrfs = types.MapUnknown(
+			VrfsType{
+				basetypes.ObjectType{
+					AttrTypes: VrfsValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
 	attributeTypes := map[string]attr.Type{
 		"enabled": basetypes.BoolType{},
+		"vrfs": basetypes.MapType{
+			ElemType: VrfsValue{}.Type(ctx),
+		},
 	}
 
 	if v.IsNull() {
@@ -54704,6 +56085,7 @@ func (v VrfConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 		attributeTypes,
 		map[string]attr.Value{
 			"enabled": v.Enabled,
+			"vrfs":    vrfs,
 		})
 
 	return objVal, diags
@@ -54728,6 +56110,10 @@ func (v VrfConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Vrfs.Equal(other.Vrfs) {
+		return false
+	}
+
 	return true
 }
 
@@ -54742,6 +56128,333 @@ func (v VrfConfigValue) Type(ctx context.Context) attr.Type {
 func (v VrfConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
 		"enabled": basetypes.BoolType{},
+		"vrfs": basetypes.MapType{
+			ElemType: VrfsValue{}.Type(ctx),
+		},
+	}
+}
+
+var _ basetypes.ObjectTypable = VrfsType{}
+
+type VrfsType struct {
+	basetypes.ObjectType
+}
+
+func (t VrfsType) Equal(o attr.Type) bool {
+	other, ok := o.(VrfsType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t VrfsType) String() string {
+	return "VrfsType"
+}
+
+func (t VrfsType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	loopbackIpAttribute, ok := attributes["loopback_ip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`loopback_ip is missing from object`)
+
+		return nil, diags
+	}
+
+	loopbackIpVal, ok := loopbackIpAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`loopback_ip expected to be basetypes.StringValue, was: %T`, loopbackIpAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return VrfsValue{
+		LoopbackIp: loopbackIpVal,
+		state:      attr.ValueStateKnown,
+	}, diags
+}
+
+func NewVrfsValueNull() VrfsValue {
+	return VrfsValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewVrfsValueUnknown() VrfsValue {
+	return VrfsValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewVrfsValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (VrfsValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing VrfsValue Attribute Value",
+				"While creating a VrfsValue value, a missing attribute value was detected. "+
+					"A VrfsValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("VrfsValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid VrfsValue Attribute Type",
+				"While creating a VrfsValue value, an invalid attribute value was detected. "+
+					"A VrfsValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("VrfsValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("VrfsValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra VrfsValue Attribute Value",
+				"While creating a VrfsValue value, an extra attribute value was detected. "+
+					"A VrfsValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra VrfsValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewVrfsValueUnknown(), diags
+	}
+
+	loopbackIpAttribute, ok := attributes["loopback_ip"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`loopback_ip is missing from object`)
+
+		return NewVrfsValueUnknown(), diags
+	}
+
+	loopbackIpVal, ok := loopbackIpAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`loopback_ip expected to be basetypes.StringValue, was: %T`, loopbackIpAttribute))
+	}
+
+	if diags.HasError() {
+		return NewVrfsValueUnknown(), diags
+	}
+
+	return VrfsValue{
+		LoopbackIp: loopbackIpVal,
+		state:      attr.ValueStateKnown,
+	}, diags
+}
+
+func NewVrfsValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) VrfsValue {
+	object, diags := NewVrfsValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewVrfsValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t VrfsType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewVrfsValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewVrfsValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewVrfsValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewVrfsValueMust(VrfsValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t VrfsType) ValueType(ctx context.Context) attr.Value {
+	return VrfsValue{}
+}
+
+var _ basetypes.ObjectValuable = VrfsValue{}
+
+type VrfsValue struct {
+	LoopbackIp basetypes.StringValue `tfsdk:"loopback_ip"`
+	state      attr.ValueState
+}
+
+func (v VrfsValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 1)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["loopback_ip"] = basetypes.StringType{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 1)
+
+		val, err = v.LoopbackIp.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["loopback_ip"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v VrfsValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v VrfsValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v VrfsValue) String() string {
+	return "VrfsValue"
+}
+
+func (v VrfsValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"loopback_ip": basetypes.StringType{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"loopback_ip": v.LoopbackIp,
+		})
+
+	return objVal, diags
+}
+
+func (v VrfsValue) Equal(o attr.Value) bool {
+	other, ok := o.(VrfsValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.LoopbackIp.Equal(other.LoopbackIp) {
+		return false
+	}
+
+	return true
+}
+
+func (v VrfsValue) Type(ctx context.Context) attr.Type {
+	return VrfsType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v VrfsValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"loopback_ip": basetypes.StringType{},
 	}
 }
 

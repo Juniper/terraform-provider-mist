@@ -92,6 +92,7 @@ resource "mist_site_wlan" "wlan_one" {
 - `dynamic_vlan` (Attributes) VLAN assignment settings for 802.1X dynamic VLANs (see [below for nested schema](#nestedatt--dynamic_vlan))
 - `enable_ftm` (Boolean) Enable FTM (Fine-Time Measurement, 802.11mc); configures the AP as an FTM Responder (target), allowing clients to perform ranging requests against it
 - `enable_local_keycaching` (Boolean) Enable AP-AP keycaching via multicast
+- `enable_mlo` (Boolean) Enable Multi-Link Operation (MLO)
 - `enable_wireless_bridging` (Boolean) By default, we'd inspect all DHCP packets and drop those unrelated to the wireless client itself in the case where client is a wireless bridge (DHCP packets for other MACs will need to be forwarded), wireless_bridging can be enabled
 - `enable_wireless_bridging_dhcp_tracking` (Boolean) If the client bridge is doing DHCP on behalf of other devices (L2-NAT), enable dhcp_tracking will cut down DHCP response packets to be forwarded to wireless
 - `enabled` (Boolean) If this wlan is enabled
@@ -124,6 +125,7 @@ resource "mist_site_wlan" "wlan_one" {
 - `roam_mode` (String) Fast roaming mode configured for this WLAN. enum: `11r`, `NONE`, `OKC`.
 - `schedule` (Attributes) Operating schedule controlling when this WLAN is active (see [below for nested schema](#nestedatt--schedule))
 - `sle_excluded` (Boolean) Whether to exclude this WLAN from SLE metrics
+- `timezone_ie` (Boolean) Whether to include the Time Zone information element in beacons and probe responses
 - `use_eapol_v1` (Boolean) If `auth.type`==`eap` or `auth.type`==`psk`, should only be set for legacy client, such as pre-2004, 802.11b devices
 - `vlan_enabled` (Boolean) If vlan tagging is enabled
 - `vlan_id` (String) Default VLAN ID, range, or variable used when `vlan_enabled`==`true`
@@ -224,6 +226,7 @@ Optional:
 Optional:
 
 - `anticlog_threshold` (Number) SAE anti-clogging token threshold
+- `disable_gtk_rekey` (Boolean) Whether to disable GTK/GMK group rekey (for broadcast/multicast traffic). Only honored on AP firmware < 0.15
 - `eap_reauth` (Boolean) Whether to trigger EAP reauth when the session ends
 - `enable_beacon_protection` (Boolean) Enable Beacon Protection; default is false for better compatibility
 - `enable_gcmp256` (Boolean) Enable GCMP-256 encryption suite; default is false for better compatibility

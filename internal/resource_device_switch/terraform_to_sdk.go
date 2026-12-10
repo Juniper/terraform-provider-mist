@@ -34,6 +34,12 @@ func TerraformToSdk(ctx context.Context, plan *DeviceSwitchModel) (models.MistDe
 		data.AdditionalConfigCmds = mistutils.ListOfStringTerraformToSdk(plan.AdditionalConfigCmds)
 	}
 
+	if plan.AoscxInternalVlanRange.IsNull() || plan.AoscxInternalVlanRange.IsUnknown() {
+		unset["-aoscx_internal_vlan_range"] = ""
+	} else {
+		data.AoscxInternalVlanRange = plan.AoscxInternalVlanRange.ValueStringPointer()
+	}
+
 	if plan.BgpConfig.IsNull() || plan.BgpConfig.IsUnknown() {
 		unset["-bgp_config"] = ""
 	} else {
@@ -188,7 +194,7 @@ func TerraformToSdk(ctx context.Context, plan *DeviceSwitchModel) (models.MistDe
 	if plan.OobIpConfig.IsNull() || plan.OobIpConfig.IsUnknown() {
 		unset["-oob_ip_config"] = ""
 	} else {
-		data.OobIpConfig = oobIpConfigTerraformToSdk(plan.OobIpConfig)
+		data.OobIpConfig = oobIpConfigTerraformToSdk(ctx, plan.OobIpConfig)
 	}
 
 	if plan.OspfAreas.IsNull() || plan.OspfAreas.IsUnknown() {

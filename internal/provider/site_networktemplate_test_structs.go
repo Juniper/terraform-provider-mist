@@ -12,6 +12,7 @@ type SiteNetworktemplateModel struct {
 	ExtraRoutes                     map[string]SiteNetworktemplateExtraRoutesValue     `hcl:"extra_routes"`
 	ExtraRoutes6                    map[string]SiteNetworktemplateExtraRoutes6Value    `hcl:"extra_routes6"`
 	MistNac                         *SiteNetworktemplateMistNacValue                   `hcl:"mist_nac"`
+	MnhaConfig                      *SiteNetworktemplateMnhaConfigValue                `hcl:"mnha_config"`
 	Networks                        map[string]SiteNetworktemplateNetworksValue        `hcl:"networks"`
 	NtpServers                      []string                                           `hcl:"ntp_servers"`
 	OspfAreas                       map[string]SiteNetworktemplateOspfAreasValue       `hcl:"ospf_areas"`
@@ -72,6 +73,7 @@ type SiteNetworktemplateExtraRoutesValue struct {
 	NextQualified map[string]SiteNetworktemplateNextQualifiedValue `cty:"next_qualified" hcl:"next_qualified"`
 	NoResolve     *bool                                            `cty:"no_resolve" hcl:"no_resolve"`
 	Preference    *int64                                           `cty:"preference" hcl:"preference"`
+	Tag           *int64                                           `cty:"tag" hcl:"tag"`
 	Via           string                                           `cty:"via" hcl:"via"`
 }
 
@@ -94,6 +96,23 @@ type SiteNetworktemplateMistNacValue struct {
 	Network *string `cty:"network" hcl:"network"`
 }
 
+type SiteNetworktemplateMnhaConfigValue struct {
+	Enabled          *bool                                               `cty:"enabled" hcl:"enabled"`
+	Icl              *SiteNetworktemplateIclValue                        `cty:"icl" hcl:"icl"`
+	NodeMacs         []string                                            `cty:"node_macs" hcl:"node_macs"`
+	RedundancyGroups map[string]SiteNetworktemplateRedundancyGroupsValue `cty:"redundancy_groups" hcl:"redundancy_groups"`
+}
+
+type SiteNetworktemplateIclValue struct {
+	BackToBack *bool `cty:"back_to_back" hcl:"back_to_back"`
+	Encrypted  *bool `cty:"encrypted" hcl:"encrypted"`
+}
+
+type SiteNetworktemplateRedundancyGroupsValue struct {
+	PrimaryNode *string `cty:"primary_node" hcl:"primary_node"`
+	ProbeHost   *string `cty:"probe_host" hcl:"probe_host"`
+}
+
 type SiteNetworktemplateNetworksValue struct {
 	Gateway         *string                            `cty:"gateway" hcl:"gateway"`
 	Gateway6        *string                            `cty:"gateway6" hcl:"gateway6"`
@@ -106,6 +125,7 @@ type SiteNetworktemplateNetworksValue struct {
 }
 
 type SiteNetworktemplateMulticastValue struct {
+	DisablePim  *string `cty:"disable_pim" hcl:"disable_pim"`
 	Enabled     *bool   `cty:"enabled" hcl:"enabled"`
 	IgmpVersion *string `cty:"igmp_version" hcl:"igmp_version"`
 }
@@ -158,10 +178,12 @@ type SiteNetworktemplatePortUsagesValue struct {
 	GuestNetwork                             *string                               `cty:"guest_network" hcl:"guest_network"`
 	InterIsolationNetworkLink                *bool                                 `cty:"inter_isolation_network_link" hcl:"inter_isolation_network_link"`
 	InterSwitchLink                          *bool                                 `cty:"inter_switch_link" hcl:"inter_switch_link"`
+	KeepSessionForIdleClient                 *bool                                 `cty:"keep_session_for_idle_client" hcl:"keep_session_for_idle_client"`
 	MacAuthOnly                              *bool                                 `cty:"mac_auth_only" hcl:"mac_auth_only"`
 	MacAuthPreferred                         *bool                                 `cty:"mac_auth_preferred" hcl:"mac_auth_preferred"`
 	MacAuthProtocol                          *string                               `cty:"mac_auth_protocol" hcl:"mac_auth_protocol"`
 	MacLimit                                 *string                               `cty:"mac_limit" hcl:"mac_limit"`
+	McastRouterLink                          *bool                                 `cty:"mcast_router_link" hcl:"mcast_router_link"`
 	Mode                                     *string                               `cty:"mode" hcl:"mode"`
 	Mtu                                      *string                               `cty:"mtu" hcl:"mtu"`
 	Networks                                 []string                              `cty:"networks" hcl:"networks"`
@@ -209,18 +231,19 @@ type SiteNetworktemplateStormControlValue struct {
 }
 
 type SiteNetworktemplateRadiusConfigValue struct {
-	AcctImmediateUpdate *bool                                 `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
-	AcctInterimInterval *int64                                `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
-	AcctServers         []SiteNetworktemplateAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
-	AuthServerSelection *string                               `cty:"auth_server_selection" hcl:"auth_server_selection"`
-	AuthServers         []SiteNetworktemplateAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
-	AuthServersRetries  *int64                                `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
-	AuthServersTimeout  *int64                                `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
-	CoaEnabled          *bool                                 `cty:"coa_enabled" hcl:"coa_enabled"`
-	CoaPort             *string                               `cty:"coa_port" hcl:"coa_port"`
-	FastDot1xTimers     *bool                                 `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
-	Network             *string                               `cty:"network" hcl:"network"`
-	SourceIp            *string                               `cty:"source_ip" hcl:"source_ip"`
+	AcctImmediateUpdate     *bool                                 `cty:"acct_immediate_update" hcl:"acct_immediate_update"`
+	AcctInterimInterval     *int64                                `cty:"acct_interim_interval" hcl:"acct_interim_interval"`
+	AcctServers             []SiteNetworktemplateAcctServersValue `cty:"acct_servers" hcl:"acct_servers"`
+	AuthServerSelection     *string                               `cty:"auth_server_selection" hcl:"auth_server_selection"`
+	AuthServers             []SiteNetworktemplateAuthServersValue `cty:"auth_servers" hcl:"auth_servers"`
+	AuthServersRetries      *int64                                `cty:"auth_servers_retries" hcl:"auth_servers_retries"`
+	AuthServersTimeout      *int64                                `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
+	CoaEnabled              *bool                                 `cty:"coa_enabled" hcl:"coa_enabled"`
+	CoaPort                 *string                               `cty:"coa_port" hcl:"coa_port"`
+	FastDot1xTimers         *bool                                 `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
+	Network                 *string                               `cty:"network" hcl:"network"`
+	NoResolveRadiusHostname *bool                                 `cty:"no_resolve_radius_hostname" hcl:"no_resolve_radius_hostname"`
+	SourceIp                *string                               `cty:"source_ip" hcl:"source_ip"`
 }
 
 type SiteNetworktemplateAcctServersValue struct {
@@ -318,6 +341,7 @@ type SiteNetworktemplateMatchingValue struct {
 	Community []string `cty:"community" hcl:"community"`
 	Prefix    []string `cty:"prefix" hcl:"prefix"`
 	Protocol  []string `cty:"protocol" hcl:"protocol"`
+	Tag       []int64  `cty:"tag" hcl:"tag"`
 }
 
 type SiteNetworktemplateRoutingPolicyTermActionsValue struct {
@@ -462,18 +486,19 @@ type SiteNetworktemplateSwitchMatchingValue struct {
 }
 
 type SiteNetworktemplateMatchingRulesValue struct {
-	AdditionalConfigCmds []string                                         `cty:"additional_config_cmds" hcl:"additional_config_cmds"`
-	DefaultPortUsage     *string                                          `cty:"default_port_usage" hcl:"default_port_usage"`
-	IpConfig             *SiteNetworktemplateIpConfigValue                `cty:"ip_config" hcl:"ip_config"`
-	MatchModel           *string                                          `cty:"match_model" hcl:"match_model"`
-	MatchName            *string                                          `cty:"match_name" hcl:"match_name"`
-	MatchNameOffset      *int64                                           `cty:"match_name_offset" hcl:"match_name_offset"`
-	MatchRole            *string                                          `cty:"match_role" hcl:"match_role"`
-	Name                 *string                                          `cty:"name" hcl:"name"`
-	OobIpConfig          *SiteNetworktemplateOobIpConfigValue             `cty:"oob_ip_config" hcl:"oob_ip_config"`
-	PortConfig           map[string]SiteNetworktemplatePortConfigValue    `cty:"port_config" hcl:"port_config"`
-	PortMirroring        map[string]SiteNetworktemplatePortMirroringValue `cty:"port_mirroring" hcl:"port_mirroring"`
-	StpConfig            *SiteNetworktemplateStpConfigValue               `cty:"stp_config" hcl:"stp_config"`
+	AdditionalConfigCmds   []string                                         `cty:"additional_config_cmds" hcl:"additional_config_cmds"`
+	AoscxInternalVlanRange *string                                          `cty:"aoscx_internal_vlan_range" hcl:"aoscx_internal_vlan_range"`
+	DefaultPortUsage       *string                                          `cty:"default_port_usage" hcl:"default_port_usage"`
+	IpConfig               *SiteNetworktemplateIpConfigValue                `cty:"ip_config" hcl:"ip_config"`
+	MatchModel             *string                                          `cty:"match_model" hcl:"match_model"`
+	MatchName              *string                                          `cty:"match_name" hcl:"match_name"`
+	MatchNameOffset        *int64                                           `cty:"match_name_offset" hcl:"match_name_offset"`
+	MatchRole              *string                                          `cty:"match_role" hcl:"match_role"`
+	Name                   *string                                          `cty:"name" hcl:"name"`
+	OobIpConfig            *SiteNetworktemplateOobIpConfigValue             `cty:"oob_ip_config" hcl:"oob_ip_config"`
+	PortConfig             map[string]SiteNetworktemplatePortConfigValue    `cty:"port_config" hcl:"port_config"`
+	PortMirroring          map[string]SiteNetworktemplatePortMirroringValue `cty:"port_mirroring" hcl:"port_mirroring"`
+	StpConfig              *SiteNetworktemplateStpConfigValue               `cty:"stp_config" hcl:"stp_config"`
 }
 
 type SiteNetworktemplateIpConfigValue struct {
@@ -514,22 +539,23 @@ type SiteNetworktemplateStpConfigValue struct {
 }
 
 type SiteNetworktemplateSwitchMgmtValue struct {
-	ApAffinityThreshold   *int64                                           `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
-	CliBanner             *string                                          `cty:"cli_banner" hcl:"cli_banner"`
-	CliIdleTimeout        *int64                                           `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
-	ConfigRevertTimer     *int64                                           `cty:"config_revert_timer" hcl:"config_revert_timer"`
-	DhcpOptionFqdn        *bool                                            `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   *bool                                            `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
-	FipsEnabled           *bool                                            `cty:"fips_enabled" hcl:"fips_enabled"`
-	LocalAccounts         map[string]SiteNetworktemplateLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
-	MxedgeProxyHost       *string                                          `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
-	MxedgeProxyPort       *string                                          `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
-	ProtectRe             *SiteNetworktemplateProtectReValue               `cty:"protect_re" hcl:"protect_re"`
-	Radius                *SiteNetworktemplateRadiusValue                  `cty:"radius" hcl:"radius"`
-	RemoveExistingConfigs *bool                                            `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
-	RootPassword          *string                                          `cty:"root_password" hcl:"root_password"`
-	Tacacs                *SiteNetworktemplateTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
-	UseMxedgeProxy        *bool                                            `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
+	ApAffinityThreshold     *int64                                           `cty:"ap_affinity_threshold" hcl:"ap_affinity_threshold"`
+	CliBanner               *string                                          `cty:"cli_banner" hcl:"cli_banner"`
+	CliIdleTimeout          *int64                                           `cty:"cli_idle_timeout" hcl:"cli_idle_timeout"`
+	ConfigRevertTimer       *int64                                           `cty:"config_revert_timer" hcl:"config_revert_timer"`
+	DhcpOptionFqdn          *bool                                            `cty:"dhcp_option_fqdn" hcl:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     *bool                                            `cty:"disable_oob_down_alarm" hcl:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor *bool                                            `cty:"enable_hw_resource_monitor" hcl:"enable_hw_resource_monitor"`
+	FipsEnabled             *bool                                            `cty:"fips_enabled" hcl:"fips_enabled"`
+	LocalAccounts           map[string]SiteNetworktemplateLocalAccountsValue `cty:"local_accounts" hcl:"local_accounts"`
+	MxedgeProxyHost         *string                                          `cty:"mxedge_proxy_host" hcl:"mxedge_proxy_host"`
+	MxedgeProxyPort         *string                                          `cty:"mxedge_proxy_port" hcl:"mxedge_proxy_port"`
+	ProtectRe               *SiteNetworktemplateProtectReValue               `cty:"protect_re" hcl:"protect_re"`
+	Radius                  *SiteNetworktemplateRadiusValue                  `cty:"radius" hcl:"radius"`
+	RemoveExistingConfigs   *bool                                            `cty:"remove_existing_configs" hcl:"remove_existing_configs"`
+	RootPassword            *string                                          `cty:"root_password" hcl:"root_password"`
+	Tacacs                  *SiteNetworktemplateTacacsValue                  `cty:"tacacs" hcl:"tacacs"`
+	UseMxedgeProxy          *bool                                            `cty:"use_mxedge_proxy" hcl:"use_mxedge_proxy"`
 }
 
 type SiteNetworktemplateLocalAccountsValue struct {

@@ -58,7 +58,8 @@ func TerraformToSdk(plan *SiteModel) (*models.Site, diag.Diagnostics) {
 	data.SecpolicyId = mistutils.RequiredMistIdField(&diags, plan.SecpolicyId)
 	data.SitetemplateId = mistutils.RequiredMistIdField(&diags, plan.SitetemplateId)
 
-	var items []uuid.UUID
+	// a nil slice is omitted from the payload, so it must be a non-nil empty slice to clear the sitegroups
+	items := []uuid.UUID{}
 	for _, item := range plan.SitegroupIds.Elements() {
 		var iface interface{} = item
 		val := iface.(basetypes.StringValue)

@@ -30,6 +30,7 @@
   aeroscout = {
     enabled = true
     host = "aeroscout.example.com"
+    locate_ble = true
     locate_connected = true
     port = 3001
   }
@@ -253,10 +254,32 @@
   }
   zigbee_config = {
     enabled        = true
-    allow_join     = "any"
+    allow_join     = "always"
     channel        = 15
     extended_pan_id = "0xabcdef1234567890"
     pan_id         = "0x1234"
+    power_mode     = "custom"
+    power          = 10
+    type           = "vostio"
+    vostio_network_id = "1001"
+  }
+  vostio = {
+    networks = {
+      "1001" = {
+        name            = "Building A"
+        broker_endpoint = "vostio-broker-a.example.com"
+        port            = 8883
+        client_cert     = "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...\n-----END CERTIFICATE-----"
+        client_key      = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...\n-----END PRIVATE KEY-----"
+      }
+      "1002" = {
+        name            = "Building B"
+        broker_endpoint = "vostio-broker-b.example.com"
+        port            = 8883
+        client_cert     = "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEB...\n-----END CERTIFICATE-----"
+        client_key      = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQD...\n-----END PRIVATE KEY-----"
+      }
+    }
   }
   mqtt_config = {
     enabled      = true

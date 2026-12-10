@@ -1,5 +1,5 @@
 
-  name = "comprehensive_switch_profile_0"
+  name = "comprehensive_switch_profile_0_tmp"
   additional_config_cmds = [
     "set system host-name switch-profile",
     "set system domain-name example.com"
@@ -119,6 +119,7 @@
       via        = "10.0.0.1"
       metric     = 100
       preference = 10
+      tag        = 100
       next_qualified = {
         "10.0.0.2" = {
           metric     = 200
@@ -180,6 +181,7 @@
       multicast = {
         enabled      = true
         igmp_version = "3"
+        disable_pim  = "true"
       }
     }
     "guest" = {
@@ -197,6 +199,15 @@
     network                   = "oob"
     use_mgmt_vrf              = false
     use_mgmt_vrf_for_host_out = false
+    node1 = {
+      type                      = "static"
+      ip                        = "10.255.255.2"
+      netmask                   = "/24"
+      gateway                   = "10.255.255.254"
+      network                   = "oob"
+      use_mgmt_vrf              = true
+      use_mgmt_vrf_for_host_out = true
+    }
   }
   ospf_areas = {
     "0" = {
@@ -296,12 +307,15 @@
     "trunk_port" = {
       mode     = "trunk"
       networks = ["user", "guest"]
+      mcast_router_link = true
     }
     "employee_port" = {
       mode         = "access"
       port_network = "mgmt"
       port_auth    = "dot1x"
       voip_network = "voip"
+      reauth_interval = "0"
+      keep_session_for_idle_client = true
     }
     "comprehensive_port" = {
       mode                                        = "access"
@@ -384,6 +398,7 @@
     coa_port              = "3799"
     fast_dot1x_timers     = false
     network               = "mgmt"
+    no_resolve_radius_hostname = true
     source_ip             = "192.168.1.10"
     auth_servers = [
       {
@@ -488,6 +503,7 @@
           name = "accept-lan"
           matching = {
             protocol = ["direct", "static"]
+            tag      = [100, 200]
           }
           routing_policy_term_actions = {
             accept = true
@@ -528,6 +544,7 @@
     config_revert_timer   = 10
     dhcp_option_fqdn      = true
     disable_oob_down_alarm = false
+    enable_hw_resource_monitor = true
     fips_enabled          = false
     protect_re = {
       enabled          = true

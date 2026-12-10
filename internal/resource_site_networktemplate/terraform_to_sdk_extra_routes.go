@@ -42,6 +42,9 @@ func extraRoutesTerraformToSdk(d basetypes.MapValue) map[string]models.ExtraRout
 		if vPlan.Preference.ValueInt64Pointer() != nil {
 			vData.Preference = models.NewOptional(models.ToPointer(int(vPlan.Preference.ValueInt64())))
 		}
+		if vPlan.Tag.ValueInt64Pointer() != nil {
+			vData.Tag = models.NewOptional(models.ToPointer(int(vPlan.Tag.ValueInt64())))
+		}
 		if vPlan.Via.ValueStringPointer() != nil {
 			vData.Via = models.ToPointer(models.NextHopViaContainer.FromString(vPlan.Via.ValueString()))
 		}

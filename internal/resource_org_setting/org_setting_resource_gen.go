@@ -1458,8 +1458,10 @@ func OrgSettingResourceSchema(ctx context.Context) schema.Schema {
 						Attributes: map[string]schema.Attribute{
 							"disabled": schema.BoolAttribute{
 								Optional:            true,
+								Computed:            true,
 								Description:         "Whether scheduled WAN speedtests are disabled. Defaults to `false` (enabled); set this to `true` to disable speedtests.",
 								MarkdownDescription: "Whether scheduled WAN speedtests are disabled. Defaults to `false` (enabled); set this to `true` to disable speedtests.",
+								Default:             booldefault.StaticBool(false),
 							},
 							"time_of_day": schema.StringAttribute{
 								Optional:            true,

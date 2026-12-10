@@ -524,7 +524,7 @@ Optional:
 
 Required:
 
-- `usage` (String) Logical usage assigned to the port. enum: `ha_control`, `ha_data`, `lan`, `wan`.
+- `usage` (String) Logical usage assigned to the port. `ha_link` is the MNHA link port. enum: `ha_control`, `ha_data`, `ha_link`, `lan`, `wan`.
 
 Optional:
 
@@ -586,6 +586,7 @@ Optional:
 - `gateway6` (String) Except for out-of_band interface (vme/em0/fxp0). Interface Default Gateway IPv6 Address (i.e. "2001:db8::1") or a Variable (i.e. "{{myvar}}")
 - `ip` (String) Interface IP address (i.e. "192.168.1.8") or a Variable (i.e. "{{myvar}}")
 - `ip6` (String) Interface IPv6 Address (i.e. "2001:db8::123") or a Variable (i.e. "{{myvar}}")
+- `mnha_vip` (String) For SRX MNHA only. Virtual IP address shared by the two nodes on this interface
 - `netmask` (String) Used only if `subnet` is not specified in `networks`. Interface Netmask (i.e. "/24") or a Variable (i.e. "{{myvar}}")
 - `netmask6` (String) Used only if `subnet` is not specified in `networks`. Interface IPv6 Netmask (i.e. "/64") or a Variable (i.e. "{{myvar}}")
 - `network` (String) Optional, the network to be used for mgmt

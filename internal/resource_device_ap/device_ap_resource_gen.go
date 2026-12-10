@@ -49,6 +49,11 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 						},
 						Default: stringdefault.StaticString(""),
 					},
+					"locate_ble": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Optional. Whether to forward BLE advertisements to the AES server for location calculation. Only Securitas Healthcare / AeroScout manufacturer data (company-id 935) is forwarded. Default is false",
+						MarkdownDescription: "Optional. Whether to forward BLE advertisements to the AES server for location calculation. Only Securitas Healthcare / AeroScout manufacturer data (company-id 935) is forwarded. Default is false",
+					},
 					"locate_connected": schema.BoolAttribute{
 						Optional:            true,
 						Computed:            true,
@@ -476,8 +481,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"channel": schema.Int64Attribute{
 						Optional:            true,
-						Description:         "Only if `type`==`imagotag` or `type`==`native`",
-						MarkdownDescription: "Only if `type`==`imagotag` or `type`==`native`",
+						Description:         "Only if `type`==`imagotag` or `type`==`native`. Channel selection, 0-10, not needed by default, required for manual channel override only",
+						MarkdownDescription: "Only if `type`==`imagotag` or `type`==`native`. Channel selection, 0-10, not needed by default, required for manual channel override only",
 						Validators: []validator.Int64{
 							mistvalidator.AllowedWhenValueIsIn(
 								path.MatchRelative().AtParent().AtName("type"),
@@ -513,8 +518,9 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"port": schema.Int64Attribute{
 						Optional:            true,
-						Description:         "Only if `type`==`imagotag` or `type`==`native`",
-						MarkdownDescription: "Only if `type`==`imagotag` or `type`==`native`",
+						Computed:            true,
+						Description:         "Only if `type`==`imagotag` or `type`==`native`. Defaults to 0",
+						MarkdownDescription: "Only if `type`==`imagotag` or `type`==`native`. Defaults to 0",
 						Validators: []validator.Int64{
 							mistvalidator.AllowedWhenValueIsIn(
 								path.MatchRelative().AtParent().AtName("type"),
@@ -525,12 +531,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 							),
 							int64validator.Between(1, 65535),
 						},
+						Default: int64default.StaticInt64(0),
 					},
 					"type": schema.StringAttribute{
 						Optional:            true,
 						Computed:            true,
-						Description:         "ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`.",
-						MarkdownDescription: "ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`.",
+						Description:         "ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`, `vusion`.",
+						MarkdownDescription: "ESL integration type to enable on the AP. enum: `hanshow`, `imagotag`, `native`, `solum`, `vusion`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
@@ -538,6 +545,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								"imagotag",
 								"native",
 								"solum",
+								"vusion",
 							),
 						},
 						Default: stringdefault.StaticString("imagotag"),
@@ -559,8 +567,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					"vlan_id": schema.Int64Attribute{
 						Optional:            true,
 						Computed:            true,
-						Description:         "Only if `type`==`solum` or `type`==`hanshow`",
-						MarkdownDescription: "Only if `type`==`solum` or `type`==`hanshow`",
+						Description:         "Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`",
+						MarkdownDescription: "Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`",
 						Validators: []validator.Int64{
 							mistvalidator.AllowedWhenValueIsInWithDefault(
 								path.MatchRelative().AtParent().AtName("type"),
@@ -707,7 +715,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "Required if `type6`==`static`. IPv6 prefix length for the AP management interface",
 						MarkdownDescription: "Required if `type6`==`static`. IPv6 prefix length for the AP management interface",
 						Validators: []validator.String{
-							stringvalidator.Any(mistvalidator.ParseNetmask(false, false), mistvalidator.ParseVar()),
+							stringvalidator.Any(mistvalidator.ParseNetmask6(), mistvalidator.ParseVar()),
 							mistvalidator.RequiredWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("static")),
 							mistvalidator.ForbiddenWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("dhcp")),
 							mistvalidator.ForbiddenWhenValueIs(path.MatchRelative().AtParent().AtName("type6"), types.StringValue("autoconf")),
@@ -809,8 +817,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 			},
 			"locked": schema.BoolAttribute{
 				Optional:            true,
-				Description:         "Whether this map is considered locked down",
-				MarkdownDescription: "Whether this map is considered locked down",
+				Description:         "Whether this AP is considered locked (placement / orientation has been vetted)",
+				MarkdownDescription: "Whether this AP is considered locked (placement / orientation has been vetted)",
 			},
 			"mac": schema.StringAttribute{
 				Computed:            true,
@@ -1577,12 +1585,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"antenna_mode": schema.StringAttribute{
 						Optional:            true,
-						Description:         "Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-						MarkdownDescription: "Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+						Description:         "Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+						MarkdownDescription: "Selected radio chain mode for AP models that support antenna mode control. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"1x1",
+								"1x4",
 								"2x2",
 								"3x3",
 								"4x4",
@@ -1624,12 +1633,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 							"antenna_mode": schema.StringAttribute{
 								Optional:            true,
 								Computed:            true,
-								Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-								MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+								Description:         "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+								MarkdownDescription: "Radio chain mode for the 2.4 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 								Validators: []validator.String{
 									stringvalidator.OneOf(
 										"",
 										"1x1",
+										"1x4",
 										"2x2",
 										"3x3",
 										"4x4",
@@ -1696,7 +1706,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								Validators: []validator.Int64{
-									int64validator.Between(3, 18),
+									int64validator.Between(0, 18),
 								},
 							},
 							"preamble": schema.StringAttribute{
@@ -1773,12 +1783,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 							"antenna_mode": schema.StringAttribute{
 								Optional:            true,
 								Computed:            true,
-								Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-								MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+								Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+								MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 								Validators: []validator.String{
 									stringvalidator.OneOf(
 										"",
 										"1x1",
+										"1x4",
 										"2x2",
 										"3x3",
 										"4x4",
@@ -1843,7 +1854,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								Validators: []validator.Int64{
-									int64validator.Between(5, 17),
+									int64validator.Between(0, 17),
 								},
 							},
 							"preamble": schema.StringAttribute{
@@ -1906,12 +1917,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 							"antenna_mode": schema.StringAttribute{
 								Optional:            true,
 								Computed:            true,
-								Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-								MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+								Description:         "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+								MarkdownDescription: "Radio chain mode for the 5 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 								Validators: []validator.String{
 									stringvalidator.OneOf(
 										"",
 										"1x1",
+										"1x4",
 										"2x2",
 										"3x3",
 										"4x4",
@@ -1976,7 +1988,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								Validators: []validator.Int64{
-									int64validator.Between(5, 17),
+									int64validator.Between(0, 17),
 								},
 							},
 							"preamble": schema.StringAttribute{
@@ -2039,12 +2051,13 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 							"antenna_mode": schema.StringAttribute{
 								Optional:            true,
 								Computed:            true,
-								Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
-								MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `2x2`, `3x3`, `4x4`, `default`.",
+								Description:         "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
+								MarkdownDescription: "Radio chain mode for the 6 GHz radio. enum: `1x1`, `1x4`, `2x2`, `3x3`, `4x4`, `default`.",
 								Validators: []validator.String{
 									stringvalidator.OneOf(
 										"",
 										"1x1",
+										"1x4",
 										"2x2",
 										"3x3",
 										"4x4",
@@ -2110,7 +2123,7 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								MarkdownDescription: "When power=null/unset, min tx power to use, HW-specific values will be used if not set",
 								Validators: []validator.Int64{
-									int64validator.Between(5, 18),
+									int64validator.Between(0, 18),
 								},
 							},
 							"preamble": schema.StringAttribute{
@@ -2245,8 +2258,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"channel": schema.Int64Attribute{
 						Optional:            true,
-						Description:         "Only if `type`==`imagotag`, channel selection, not needed by default, required for manual channel override only",
-						MarkdownDescription: "Only if `type`==`imagotag`, channel selection, not needed by default, required for manual channel override only",
+						Description:         "Only if `type`==`imagotag`, channel selection, 0-10, not needed by default, required for manual channel override only",
+						MarkdownDescription: "Only if `type`==`imagotag`, channel selection, 0-10, not needed by default, required for manual channel override only",
 						Validators: []validator.Int64{
 							mistvalidator.AllowedWhenValueIs(
 								path.MatchRelative().AtParent().AtName("type"),
@@ -2286,14 +2299,15 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"type": schema.StringAttribute{
 						Optional:            true,
-						Description:         "USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`.",
-						MarkdownDescription: "USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`.",
+						Description:         "USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`, `vusion`.",
+						MarkdownDescription: "USB integration type for this legacy AP USB configuration. enum: `hanshow`, `imagotag`, `solum`, `vusion`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf(
 								"",
 								"hanshow",
 								"imagotag",
 								"solum",
+								"vusion",
 							),
 						},
 					},
@@ -2310,8 +2324,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"vlan_id": schema.Int64Attribute{
 						Optional:            true,
-						Description:         "Only if `type`==`solum` or `type`==`hanshow`",
-						MarkdownDescription: "Only if `type`==`solum` or `type`==`hanshow`",
+						Description:         "Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`",
+						MarkdownDescription: "Only if `type`==`solum`, `type`==`hanshow` or `type`==`vusion`",
 						Validators: []validator.Int64{
 							mistvalidator.AllowedWhenValueIsIn(
 								path.MatchRelative().AtParent().AtName("type"),
@@ -2388,6 +2402,61 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Variable values that override site variables for this access point",
 				MarkdownDescription: "Variable values that override site variables for this access point",
 			},
+			"vostio": schema.SingleNestedAttribute{
+				Attributes: map[string]schema.Attribute{
+					"networks": schema.MapNestedAttribute{
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"broker_endpoint": schema.StringAttribute{
+									Optional:            true,
+									Description:         "Vostio MQTT broker endpoint",
+									MarkdownDescription: "Vostio MQTT broker endpoint",
+								},
+								"client_cert": schema.StringAttribute{
+									Optional:            true,
+									Description:         "Network certificate (mTLS client certificate)",
+									MarkdownDescription: "Network certificate (mTLS client certificate)",
+								},
+								"client_key": schema.StringAttribute{
+									Optional:            true,
+									Sensitive:           true,
+									Description:         "Network key (mTLS client key). Secret, write-only",
+									MarkdownDescription: "Network key (mTLS client key). Secret, write-only",
+								},
+								"name": schema.StringAttribute{
+									Optional:            true,
+									Description:         "Human label for the building/network",
+									MarkdownDescription: "Human label for the building/network",
+								},
+								"port": schema.Int64Attribute{
+									Optional:            true,
+									Description:         "MQTT/mTLS broker port",
+									MarkdownDescription: "MQTT/mTLS broker port",
+								},
+							},
+							CustomType: NetworksType{
+								ObjectType: types.ObjectType{
+									AttrTypes: NetworksValue{}.AttributeTypes(ctx),
+								},
+							},
+						},
+						Optional:            true,
+						Description:         "Vostio networks keyed by network_id (netId), unique per building (1 site to N networks)",
+						MarkdownDescription: "Vostio networks keyed by network_id (netId), unique per building (1 site to N networks)",
+						Validators: []validator.Map{
+							mapvalidator.SizeAtLeast(1),
+						},
+					},
+				},
+				CustomType: VostioType{
+					ObjectType: types.ObjectType{
+						AttrTypes: VostioValue{}.AttributeTypes(ctx),
+					},
+				},
+				Optional:            true,
+				Description:         "Vostio (ASSA ABLOY) ZigBee network credentials. Only relevant when `zigbee_config.type`==`vostio`",
+				MarkdownDescription: "Vostio (ASSA ABLOY) ZigBee network credentials. Only relevant when `zigbee_config.type`==`vostio`",
+			},
 			"x": schema.Float64Attribute{
 				Optional:            true,
 				Description:         "Horizontal map position of the AP, in pixels",
@@ -2402,7 +2471,6 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 				Attributes: map[string]schema.Attribute{
 					"allow_join": schema.StringAttribute{
 						Optional:            true,
-						Computed:            true,
 						Description:         "Join policy for new Zigbee devices on this AP. enum: `always`, `manual`.",
 						MarkdownDescription: "Join policy for new Zigbee devices on this AP. enum: `always`, `manual`.",
 						Validators: []validator.String{
@@ -2412,7 +2480,6 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 								"manual",
 							),
 						},
-						Default: stringdefault.StaticString("manual"),
 					},
 					"channel": schema.Int64Attribute{
 						Optional:            true,
@@ -2426,10 +2493,8 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"enabled": schema.BoolAttribute{
 						Optional:            true,
-						Computed:            true,
 						Description:         "Whether to enable Zigbee on this AP",
 						MarkdownDescription: "Whether to enable Zigbee on this AP",
-						Default:             booldefault.StaticBool(false),
 					},
 					"extended_pan_id": schema.StringAttribute{
 						Optional:            true,
@@ -2440,6 +2505,40 @@ func DeviceApResourceSchema(ctx context.Context) schema.Schema {
 						Optional:            true,
 						Description:         "PAN ID in hex string format; if not specified, assigned automatically",
 						MarkdownDescription: "PAN ID in hex string format; if not specified, assigned automatically",
+					},
+					"power": schema.Int64Attribute{
+						Optional:            true,
+						Description:         "Zigbee transmit power. Only if `power_mode`==`custom`",
+						MarkdownDescription: "Zigbee transmit power. Only if `power_mode`==`custom`",
+					},
+					"power_mode": schema.StringAttribute{
+						Optional:            true,
+						Description:         "Zigbee transmit power mode. enum: `custom`, `default`.",
+						MarkdownDescription: "Zigbee transmit power mode. enum: `custom`, `default`.",
+						Validators: []validator.String{
+							stringvalidator.OneOf(
+								"",
+								"custom",
+								"default",
+							),
+						},
+					},
+					"type": schema.StringAttribute{
+						Optional:            true,
+						Description:         "Zigbee integration type. enum: `visionline` (default), `vostio`.",
+						MarkdownDescription: "Zigbee integration type. enum: `visionline` (default), `vostio`.",
+						Validators: []validator.String{
+							stringvalidator.OneOf(
+								"",
+								"visionline",
+								"vostio",
+							),
+						},
+					},
+					"vostio_network_id": schema.StringAttribute{
+						Optional:            true,
+						Description:         "If `type`==`vostio`, which `vostio.networks` entry (netId) this AP belongs to",
+						MarkdownDescription: "If `type`==`vostio`, which `vostio.networks` entry (netId) this AP belongs to",
 					},
 				},
 				CustomType: ZigbeeConfigType{
@@ -2498,6 +2597,7 @@ type DeviceApModel struct {
 	UsbConfig        UsbConfigValue        `tfsdk:"usb_config"`
 	UwbConfig        UwbConfigValue        `tfsdk:"uwb_config"`
 	Vars             types.Map             `tfsdk:"vars"`
+	Vostio           VostioValue           `tfsdk:"vostio"`
 	X                types.Float64         `tfsdk:"x"`
 	Y                types.Float64         `tfsdk:"y"`
 	ZigbeeConfig     ZigbeeConfigValue     `tfsdk:"zigbee_config"`
@@ -2564,6 +2664,24 @@ func (t AeroscoutType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 			fmt.Sprintf(`host expected to be basetypes.StringValue, was: %T`, hostAttribute))
 	}
 
+	locateBleAttribute, ok := attributes["locate_ble"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`locate_ble is missing from object`)
+
+		return nil, diags
+	}
+
+	locateBleVal, ok := locateBleAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`locate_ble expected to be basetypes.BoolValue, was: %T`, locateBleAttribute))
+	}
+
 	locateConnectedAttribute, ok := attributes["locate_connected"]
 
 	if !ok {
@@ -2607,6 +2725,7 @@ func (t AeroscoutType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 	return AeroscoutValue{
 		Enabled:         enabledVal,
 		Host:            hostVal,
+		LocateBle:       locateBleVal,
 		LocateConnected: locateConnectedVal,
 		Port:            portVal,
 		state:           attr.ValueStateKnown,
@@ -2712,6 +2831,24 @@ func NewAeroscoutValue(attributeTypes map[string]attr.Type, attributes map[strin
 			fmt.Sprintf(`host expected to be basetypes.StringValue, was: %T`, hostAttribute))
 	}
 
+	locateBleAttribute, ok := attributes["locate_ble"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`locate_ble is missing from object`)
+
+		return NewAeroscoutValueUnknown(), diags
+	}
+
+	locateBleVal, ok := locateBleAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`locate_ble expected to be basetypes.BoolValue, was: %T`, locateBleAttribute))
+	}
+
 	locateConnectedAttribute, ok := attributes["locate_connected"]
 
 	if !ok {
@@ -2755,6 +2892,7 @@ func NewAeroscoutValue(attributeTypes map[string]attr.Type, attributes map[strin
 	return AeroscoutValue{
 		Enabled:         enabledVal,
 		Host:            hostVal,
+		LocateBle:       locateBleVal,
 		LocateConnected: locateConnectedVal,
 		Port:            portVal,
 		state:           attr.ValueStateKnown,
@@ -2831,19 +2969,21 @@ var _ basetypes.ObjectValuable = AeroscoutValue{}
 type AeroscoutValue struct {
 	Enabled         basetypes.BoolValue   `tfsdk:"enabled"`
 	Host            basetypes.StringValue `tfsdk:"host"`
+	LocateBle       basetypes.BoolValue   `tfsdk:"locate_ble"`
 	LocateConnected basetypes.BoolValue   `tfsdk:"locate_connected"`
 	Port            basetypes.Int64Value  `tfsdk:"port"`
 	state           attr.ValueState
 }
 
 func (v AeroscoutValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 4)
+	attrTypes := make(map[string]tftypes.Type, 5)
 
 	var val tftypes.Value
 	var err error
 
 	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["host"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["locate_ble"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["locate_connected"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["port"] = basetypes.Int64Type{}.TerraformType(ctx)
 
@@ -2851,7 +2991,7 @@ func (v AeroscoutValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 4)
+		vals := make(map[string]tftypes.Value, 5)
 
 		val, err = v.Enabled.ToTerraformValue(ctx)
 
@@ -2868,6 +3008,14 @@ func (v AeroscoutValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 		}
 
 		vals["host"] = val
+
+		val, err = v.LocateBle.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["locate_ble"] = val
 
 		val, err = v.LocateConnected.ToTerraformValue(ctx)
 
@@ -2917,6 +3065,7 @@ func (v AeroscoutValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	attributeTypes := map[string]attr.Type{
 		"enabled":          basetypes.BoolType{},
 		"host":             basetypes.StringType{},
+		"locate_ble":       basetypes.BoolType{},
 		"locate_connected": basetypes.BoolType{},
 		"port":             basetypes.Int64Type{},
 	}
@@ -2934,6 +3083,7 @@ func (v AeroscoutValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 		map[string]attr.Value{
 			"enabled":          v.Enabled,
 			"host":             v.Host,
+			"locate_ble":       v.LocateBle,
 			"locate_connected": v.LocateConnected,
 			"port":             v.Port,
 		})
@@ -2964,6 +3114,10 @@ func (v AeroscoutValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.LocateBle.Equal(other.LocateBle) {
+		return false
+	}
+
 	if !v.LocateConnected.Equal(other.LocateConnected) {
 		return false
 	}
@@ -2987,6 +3141,7 @@ func (v AeroscoutValue) AttributeTypes(ctx context.Context) map[string]attr.Type
 	return map[string]attr.Type{
 		"enabled":          basetypes.BoolType{},
 		"host":             basetypes.StringType{},
+		"locate_ble":       basetypes.BoolType{},
 		"locate_connected": basetypes.BoolType{},
 		"port":             basetypes.Int64Type{},
 	}
@@ -23220,6 +23375,909 @@ func (v UwbConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type
 	}
 }
 
+var _ basetypes.ObjectTypable = VostioType{}
+
+type VostioType struct {
+	basetypes.ObjectType
+}
+
+func (t VostioType) Equal(o attr.Type) bool {
+	other, ok := o.(VostioType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t VostioType) String() string {
+	return "VostioType"
+}
+
+func (t VostioType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	networksAttribute, ok := attributes["networks"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`networks is missing from object`)
+
+		return nil, diags
+	}
+
+	networksVal, ok := networksAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`networks expected to be basetypes.MapValue, was: %T`, networksAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return VostioValue{
+		Networks: networksVal,
+		state:    attr.ValueStateKnown,
+	}, diags
+}
+
+func NewVostioValueNull() VostioValue {
+	return VostioValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewVostioValueUnknown() VostioValue {
+	return VostioValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewVostioValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (VostioValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing VostioValue Attribute Value",
+				"While creating a VostioValue value, a missing attribute value was detected. "+
+					"A VostioValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("VostioValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid VostioValue Attribute Type",
+				"While creating a VostioValue value, an invalid attribute value was detected. "+
+					"A VostioValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("VostioValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("VostioValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra VostioValue Attribute Value",
+				"While creating a VostioValue value, an extra attribute value was detected. "+
+					"A VostioValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra VostioValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewVostioValueUnknown(), diags
+	}
+
+	networksAttribute, ok := attributes["networks"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`networks is missing from object`)
+
+		return NewVostioValueUnknown(), diags
+	}
+
+	networksVal, ok := networksAttribute.(basetypes.MapValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`networks expected to be basetypes.MapValue, was: %T`, networksAttribute))
+	}
+
+	if diags.HasError() {
+		return NewVostioValueUnknown(), diags
+	}
+
+	return VostioValue{
+		Networks: networksVal,
+		state:    attr.ValueStateKnown,
+	}, diags
+}
+
+func NewVostioValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) VostioValue {
+	object, diags := NewVostioValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewVostioValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t VostioType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewVostioValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewVostioValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewVostioValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewVostioValueMust(VostioValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t VostioType) ValueType(ctx context.Context) attr.Value {
+	return VostioValue{}
+}
+
+var _ basetypes.ObjectValuable = VostioValue{}
+
+type VostioValue struct {
+	Networks basetypes.MapValue `tfsdk:"networks"`
+	state    attr.ValueState
+}
+
+func (v VostioValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 1)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["networks"] = basetypes.MapType{
+		ElemType: NetworksValue{}.Type(ctx),
+	}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 1)
+
+		val, err = v.Networks.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["networks"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v VostioValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v VostioValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v VostioValue) String() string {
+	return "VostioValue"
+}
+
+func (v VostioValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	networks := types.MapValueMust(
+		NetworksType{
+			basetypes.ObjectType{
+				AttrTypes: NetworksValue{}.AttributeTypes(ctx),
+			},
+		},
+		v.Networks.Elements(),
+	)
+
+	if v.Networks.IsNull() {
+		networks = types.MapNull(
+			NetworksType{
+				basetypes.ObjectType{
+					AttrTypes: NetworksValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
+	if v.Networks.IsUnknown() {
+		networks = types.MapUnknown(
+			NetworksType{
+				basetypes.ObjectType{
+					AttrTypes: NetworksValue{}.AttributeTypes(ctx),
+				},
+			},
+		)
+	}
+
+	attributeTypes := map[string]attr.Type{
+		"networks": basetypes.MapType{
+			ElemType: NetworksValue{}.Type(ctx),
+		},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"networks": networks,
+		})
+
+	return objVal, diags
+}
+
+func (v VostioValue) Equal(o attr.Value) bool {
+	other, ok := o.(VostioValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.Networks.Equal(other.Networks) {
+		return false
+	}
+
+	return true
+}
+
+func (v VostioValue) Type(ctx context.Context) attr.Type {
+	return VostioType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v VostioValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"networks": basetypes.MapType{
+			ElemType: NetworksValue{}.Type(ctx),
+		},
+	}
+}
+
+var _ basetypes.ObjectTypable = NetworksType{}
+
+type NetworksType struct {
+	basetypes.ObjectType
+}
+
+func (t NetworksType) Equal(o attr.Type) bool {
+	other, ok := o.(NetworksType)
+
+	if !ok {
+		return false
+	}
+
+	return t.ObjectType.Equal(other.ObjectType)
+}
+
+func (t NetworksType) String() string {
+	return "NetworksType"
+}
+
+func (t NetworksType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue) (basetypes.ObjectValuable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributes := in.Attributes()
+
+	brokerEndpointAttribute, ok := attributes["broker_endpoint"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`broker_endpoint is missing from object`)
+
+		return nil, diags
+	}
+
+	brokerEndpointVal, ok := brokerEndpointAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`broker_endpoint expected to be basetypes.StringValue, was: %T`, brokerEndpointAttribute))
+	}
+
+	clientCertAttribute, ok := attributes["client_cert"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`client_cert is missing from object`)
+
+		return nil, diags
+	}
+
+	clientCertVal, ok := clientCertAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`client_cert expected to be basetypes.StringValue, was: %T`, clientCertAttribute))
+	}
+
+	clientKeyAttribute, ok := attributes["client_key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`client_key is missing from object`)
+
+		return nil, diags
+	}
+
+	clientKeyVal, ok := clientKeyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`client_key expected to be basetypes.StringValue, was: %T`, clientKeyAttribute))
+	}
+
+	nameAttribute, ok := attributes["name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`name is missing from object`)
+
+		return nil, diags
+	}
+
+	nameVal, ok := nameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
+	}
+
+	portAttribute, ok := attributes["port"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`port is missing from object`)
+
+		return nil, diags
+	}
+
+	portVal, ok := portAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`port expected to be basetypes.Int64Value, was: %T`, portAttribute))
+	}
+
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	return NetworksValue{
+		BrokerEndpoint: brokerEndpointVal,
+		ClientCert:     clientCertVal,
+		ClientKey:      clientKeyVal,
+		Name:           nameVal,
+		Port:           portVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewNetworksValueNull() NetworksValue {
+	return NetworksValue{
+		state: attr.ValueStateNull,
+	}
+}
+
+func NewNetworksValueUnknown() NetworksValue {
+	return NetworksValue{
+		state: attr.ValueStateUnknown,
+	}
+}
+
+func NewNetworksValue(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) (NetworksValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Reference: https://github.com/hashicorp/terraform-plugin-framework/issues/521
+	ctx := context.Background()
+
+	for name, attributeType := range attributeTypes {
+		attribute, ok := attributes[name]
+
+		if !ok {
+			diags.AddError(
+				"Missing NetworksValue Attribute Value",
+				"While creating a NetworksValue value, a missing attribute value was detected. "+
+					"A NetworksValue must contain values for all attributes, even if null or unknown. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("NetworksValue Attribute Name (%s) Expected Type: %s", name, attributeType.String()),
+			)
+
+			continue
+		}
+
+		if !attributeType.Equal(attribute.Type(ctx)) {
+			diags.AddError(
+				"Invalid NetworksValue Attribute Type",
+				"While creating a NetworksValue value, an invalid attribute value was detected. "+
+					"A NetworksValue must use a matching attribute type for the value. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("NetworksValue Attribute Name (%s) Expected Type: %s\n", name, attributeType.String())+
+					fmt.Sprintf("NetworksValue Attribute Name (%s) Given Type: %s", name, attribute.Type(ctx)),
+			)
+		}
+	}
+
+	for name := range attributes {
+		_, ok := attributeTypes[name]
+
+		if !ok {
+			diags.AddError(
+				"Extra NetworksValue Attribute Value",
+				"While creating a NetworksValue value, an extra attribute value was detected. "+
+					"A NetworksValue must not contain values beyond the expected attribute types. "+
+					"This is always an issue with the provider and should be reported to the provider developers.\n\n"+
+					fmt.Sprintf("Extra NetworksValue Attribute Name: %s", name),
+			)
+		}
+	}
+
+	if diags.HasError() {
+		return NewNetworksValueUnknown(), diags
+	}
+
+	brokerEndpointAttribute, ok := attributes["broker_endpoint"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`broker_endpoint is missing from object`)
+
+		return NewNetworksValueUnknown(), diags
+	}
+
+	brokerEndpointVal, ok := brokerEndpointAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`broker_endpoint expected to be basetypes.StringValue, was: %T`, brokerEndpointAttribute))
+	}
+
+	clientCertAttribute, ok := attributes["client_cert"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`client_cert is missing from object`)
+
+		return NewNetworksValueUnknown(), diags
+	}
+
+	clientCertVal, ok := clientCertAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`client_cert expected to be basetypes.StringValue, was: %T`, clientCertAttribute))
+	}
+
+	clientKeyAttribute, ok := attributes["client_key"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`client_key is missing from object`)
+
+		return NewNetworksValueUnknown(), diags
+	}
+
+	clientKeyVal, ok := clientKeyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`client_key expected to be basetypes.StringValue, was: %T`, clientKeyAttribute))
+	}
+
+	nameAttribute, ok := attributes["name"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`name is missing from object`)
+
+		return NewNetworksValueUnknown(), diags
+	}
+
+	nameVal, ok := nameAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`name expected to be basetypes.StringValue, was: %T`, nameAttribute))
+	}
+
+	portAttribute, ok := attributes["port"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`port is missing from object`)
+
+		return NewNetworksValueUnknown(), diags
+	}
+
+	portVal, ok := portAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`port expected to be basetypes.Int64Value, was: %T`, portAttribute))
+	}
+
+	if diags.HasError() {
+		return NewNetworksValueUnknown(), diags
+	}
+
+	return NetworksValue{
+		BrokerEndpoint: brokerEndpointVal,
+		ClientCert:     clientCertVal,
+		ClientKey:      clientKeyVal,
+		Name:           nameVal,
+		Port:           portVal,
+		state:          attr.ValueStateKnown,
+	}, diags
+}
+
+func NewNetworksValueMust(attributeTypes map[string]attr.Type, attributes map[string]attr.Value) NetworksValue {
+	object, diags := NewNetworksValue(attributeTypes, attributes)
+
+	if diags.HasError() {
+		// This could potentially be added to the diag package.
+		diagsStrings := make([]string, 0, len(diags))
+
+		for _, diagnostic := range diags {
+			diagsStrings = append(diagsStrings, fmt.Sprintf(
+				"%s | %s | %s",
+				diagnostic.Severity(),
+				diagnostic.Summary(),
+				diagnostic.Detail()))
+		}
+
+		panic("NewNetworksValueMust received error(s): " + strings.Join(diagsStrings, "\n"))
+	}
+
+	return object
+}
+
+func (t NetworksType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	if in.Type() == nil {
+		return NewNetworksValueNull(), nil
+	}
+
+	if !in.Type().Equal(t.TerraformType(ctx)) {
+		return nil, fmt.Errorf("expected %s, got %s", t.TerraformType(ctx), in.Type())
+	}
+
+	if !in.IsKnown() {
+		return NewNetworksValueUnknown(), nil
+	}
+
+	if in.IsNull() {
+		return NewNetworksValueNull(), nil
+	}
+
+	attributes := map[string]attr.Value{}
+
+	val := map[string]tftypes.Value{}
+
+	err := in.As(&val)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for k, v := range val {
+		a, err := t.AttrTypes[k].ValueFromTerraform(ctx, v)
+
+		if err != nil {
+			return nil, err
+		}
+
+		attributes[k] = a
+	}
+
+	return NewNetworksValueMust(NetworksValue{}.AttributeTypes(ctx), attributes), nil
+}
+
+func (t NetworksType) ValueType(ctx context.Context) attr.Value {
+	return NetworksValue{}
+}
+
+var _ basetypes.ObjectValuable = NetworksValue{}
+
+type NetworksValue struct {
+	BrokerEndpoint basetypes.StringValue `tfsdk:"broker_endpoint"`
+	ClientCert     basetypes.StringValue `tfsdk:"client_cert"`
+	ClientKey      basetypes.StringValue `tfsdk:"client_key"`
+	Name           basetypes.StringValue `tfsdk:"name"`
+	Port           basetypes.Int64Value  `tfsdk:"port"`
+	state          attr.ValueState
+}
+
+func (v NetworksValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
+	attrTypes := make(map[string]tftypes.Type, 5)
+
+	var val tftypes.Value
+	var err error
+
+	attrTypes["broker_endpoint"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["client_cert"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["client_key"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["name"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["port"] = basetypes.Int64Type{}.TerraformType(ctx)
+
+	objectType := tftypes.Object{AttributeTypes: attrTypes}
+
+	switch v.state {
+	case attr.ValueStateKnown:
+		vals := make(map[string]tftypes.Value, 5)
+
+		val, err = v.BrokerEndpoint.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["broker_endpoint"] = val
+
+		val, err = v.ClientCert.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["client_cert"] = val
+
+		val, err = v.ClientKey.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["client_key"] = val
+
+		val, err = v.Name.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["name"] = val
+
+		val, err = v.Port.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["port"] = val
+
+		if err := tftypes.ValidateValue(objectType, vals); err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		return tftypes.NewValue(objectType, vals), nil
+	case attr.ValueStateNull:
+		return tftypes.NewValue(objectType, nil), nil
+	case attr.ValueStateUnknown:
+		return tftypes.NewValue(objectType, tftypes.UnknownValue), nil
+	default:
+		panic(fmt.Sprintf("unhandled Object state in ToTerraformValue: %s", v.state))
+	}
+}
+
+func (v NetworksValue) IsNull() bool {
+	return v.state == attr.ValueStateNull
+}
+
+func (v NetworksValue) IsUnknown() bool {
+	return v.state == attr.ValueStateUnknown
+}
+
+func (v NetworksValue) String() string {
+	return "NetworksValue"
+}
+
+func (v NetworksValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	attributeTypes := map[string]attr.Type{
+		"broker_endpoint": basetypes.StringType{},
+		"client_cert":     basetypes.StringType{},
+		"client_key":      basetypes.StringType{},
+		"name":            basetypes.StringType{},
+		"port":            basetypes.Int64Type{},
+	}
+
+	if v.IsNull() {
+		return types.ObjectNull(attributeTypes), diags
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectUnknown(attributeTypes), diags
+	}
+
+	objVal, diags := types.ObjectValue(
+		attributeTypes,
+		map[string]attr.Value{
+			"broker_endpoint": v.BrokerEndpoint,
+			"client_cert":     v.ClientCert,
+			"client_key":      v.ClientKey,
+			"name":            v.Name,
+			"port":            v.Port,
+		})
+
+	return objVal, diags
+}
+
+func (v NetworksValue) Equal(o attr.Value) bool {
+	other, ok := o.(NetworksValue)
+
+	if !ok {
+		return false
+	}
+
+	if v.state != other.state {
+		return false
+	}
+
+	if v.state != attr.ValueStateKnown {
+		return true
+	}
+
+	if !v.BrokerEndpoint.Equal(other.BrokerEndpoint) {
+		return false
+	}
+
+	if !v.ClientCert.Equal(other.ClientCert) {
+		return false
+	}
+
+	if !v.ClientKey.Equal(other.ClientKey) {
+		return false
+	}
+
+	if !v.Name.Equal(other.Name) {
+		return false
+	}
+
+	if !v.Port.Equal(other.Port) {
+		return false
+	}
+
+	return true
+}
+
+func (v NetworksValue) Type(ctx context.Context) attr.Type {
+	return NetworksType{
+		basetypes.ObjectType{
+			AttrTypes: v.AttributeTypes(ctx),
+		},
+	}
+}
+
+func (v NetworksValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
+	return map[string]attr.Type{
+		"broker_endpoint": basetypes.StringType{},
+		"client_cert":     basetypes.StringType{},
+		"client_key":      basetypes.StringType{},
+		"name":            basetypes.StringType{},
+		"port":            basetypes.Int64Type{},
+	}
+}
+
 var _ basetypes.ObjectTypable = ZigbeeConfigType{}
 
 type ZigbeeConfigType struct {
@@ -23335,17 +24393,93 @@ func (t ZigbeeConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 			fmt.Sprintf(`pan_id expected to be basetypes.StringValue, was: %T`, panIdAttribute))
 	}
 
+	powerAttribute, ok := attributes["power"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`power is missing from object`)
+
+		return nil, diags
+	}
+
+	powerVal, ok := powerAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`power expected to be basetypes.Int64Value, was: %T`, powerAttribute))
+	}
+
+	powerModeAttribute, ok := attributes["power_mode"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`power_mode is missing from object`)
+
+		return nil, diags
+	}
+
+	powerModeVal, ok := powerModeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`power_mode expected to be basetypes.StringValue, was: %T`, powerModeAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return nil, diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	vostioNetworkIdAttribute, ok := attributes["vostio_network_id"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`vostio_network_id is missing from object`)
+
+		return nil, diags
+	}
+
+	vostioNetworkIdVal, ok := vostioNetworkIdAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`vostio_network_id expected to be basetypes.StringValue, was: %T`, vostioNetworkIdAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
 
 	return ZigbeeConfigValue{
-		AllowJoin:     allowJoinVal,
-		Channel:       channelVal,
-		Enabled:       enabledVal,
-		ExtendedPanId: extendedPanIdVal,
-		PanId:         panIdVal,
-		state:         attr.ValueStateKnown,
+		AllowJoin:        allowJoinVal,
+		Channel:          channelVal,
+		Enabled:          enabledVal,
+		ExtendedPanId:    extendedPanIdVal,
+		PanId:            panIdVal,
+		Power:            powerVal,
+		PowerMode:        powerModeVal,
+		ZigbeeConfigType: typeVal,
+		VostioNetworkId:  vostioNetworkIdVal,
+		state:            attr.ValueStateKnown,
 	}, diags
 }
 
@@ -23502,17 +24636,93 @@ func NewZigbeeConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 			fmt.Sprintf(`pan_id expected to be basetypes.StringValue, was: %T`, panIdAttribute))
 	}
 
+	powerAttribute, ok := attributes["power"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`power is missing from object`)
+
+		return NewZigbeeConfigValueUnknown(), diags
+	}
+
+	powerVal, ok := powerAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`power expected to be basetypes.Int64Value, was: %T`, powerAttribute))
+	}
+
+	powerModeAttribute, ok := attributes["power_mode"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`power_mode is missing from object`)
+
+		return NewZigbeeConfigValueUnknown(), diags
+	}
+
+	powerModeVal, ok := powerModeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`power_mode expected to be basetypes.StringValue, was: %T`, powerModeAttribute))
+	}
+
+	typeAttribute, ok := attributes["type"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`type is missing from object`)
+
+		return NewZigbeeConfigValueUnknown(), diags
+	}
+
+	typeVal, ok := typeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`type expected to be basetypes.StringValue, was: %T`, typeAttribute))
+	}
+
+	vostioNetworkIdAttribute, ok := attributes["vostio_network_id"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`vostio_network_id is missing from object`)
+
+		return NewZigbeeConfigValueUnknown(), diags
+	}
+
+	vostioNetworkIdVal, ok := vostioNetworkIdAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`vostio_network_id expected to be basetypes.StringValue, was: %T`, vostioNetworkIdAttribute))
+	}
+
 	if diags.HasError() {
 		return NewZigbeeConfigValueUnknown(), diags
 	}
 
 	return ZigbeeConfigValue{
-		AllowJoin:     allowJoinVal,
-		Channel:       channelVal,
-		Enabled:       enabledVal,
-		ExtendedPanId: extendedPanIdVal,
-		PanId:         panIdVal,
-		state:         attr.ValueStateKnown,
+		AllowJoin:        allowJoinVal,
+		Channel:          channelVal,
+		Enabled:          enabledVal,
+		ExtendedPanId:    extendedPanIdVal,
+		PanId:            panIdVal,
+		Power:            powerVal,
+		PowerMode:        powerModeVal,
+		ZigbeeConfigType: typeVal,
+		VostioNetworkId:  vostioNetworkIdVal,
+		state:            attr.ValueStateKnown,
 	}, diags
 }
 
@@ -23584,16 +24794,20 @@ func (t ZigbeeConfigType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = ZigbeeConfigValue{}
 
 type ZigbeeConfigValue struct {
-	AllowJoin     basetypes.StringValue `tfsdk:"allow_join"`
-	Channel       basetypes.Int64Value  `tfsdk:"channel"`
-	Enabled       basetypes.BoolValue   `tfsdk:"enabled"`
-	ExtendedPanId basetypes.StringValue `tfsdk:"extended_pan_id"`
-	PanId         basetypes.StringValue `tfsdk:"pan_id"`
-	state         attr.ValueState
+	AllowJoin        basetypes.StringValue `tfsdk:"allow_join"`
+	Channel          basetypes.Int64Value  `tfsdk:"channel"`
+	Enabled          basetypes.BoolValue   `tfsdk:"enabled"`
+	ExtendedPanId    basetypes.StringValue `tfsdk:"extended_pan_id"`
+	PanId            basetypes.StringValue `tfsdk:"pan_id"`
+	Power            basetypes.Int64Value  `tfsdk:"power"`
+	PowerMode        basetypes.StringValue `tfsdk:"power_mode"`
+	ZigbeeConfigType basetypes.StringValue `tfsdk:"type"`
+	VostioNetworkId  basetypes.StringValue `tfsdk:"vostio_network_id"`
+	state            attr.ValueState
 }
 
 func (v ZigbeeConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 5)
+	attrTypes := make(map[string]tftypes.Type, 9)
 
 	var val tftypes.Value
 	var err error
@@ -23603,12 +24817,16 @@ func (v ZigbeeConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["extended_pan_id"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["pan_id"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["power"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["power_mode"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["type"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["vostio_network_id"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 5)
+		vals := make(map[string]tftypes.Value, 9)
 
 		val, err = v.AllowJoin.ToTerraformValue(ctx)
 
@@ -23650,6 +24868,38 @@ func (v ZigbeeConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 
 		vals["pan_id"] = val
 
+		val, err = v.Power.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["power"] = val
+
+		val, err = v.PowerMode.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["power_mode"] = val
+
+		val, err = v.ZigbeeConfigType.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["type"] = val
+
+		val, err = v.VostioNetworkId.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["vostio_network_id"] = val
+
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
 		}
@@ -23680,11 +24930,15 @@ func (v ZigbeeConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 	var diags diag.Diagnostics
 
 	attributeTypes := map[string]attr.Type{
-		"allow_join":      basetypes.StringType{},
-		"channel":         basetypes.Int64Type{},
-		"enabled":         basetypes.BoolType{},
-		"extended_pan_id": basetypes.StringType{},
-		"pan_id":          basetypes.StringType{},
+		"allow_join":        basetypes.StringType{},
+		"channel":           basetypes.Int64Type{},
+		"enabled":           basetypes.BoolType{},
+		"extended_pan_id":   basetypes.StringType{},
+		"pan_id":            basetypes.StringType{},
+		"power":             basetypes.Int64Type{},
+		"power_mode":        basetypes.StringType{},
+		"type":              basetypes.StringType{},
+		"vostio_network_id": basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -23698,11 +24952,15 @@ func (v ZigbeeConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"allow_join":      v.AllowJoin,
-			"channel":         v.Channel,
-			"enabled":         v.Enabled,
-			"extended_pan_id": v.ExtendedPanId,
-			"pan_id":          v.PanId,
+			"allow_join":        v.AllowJoin,
+			"channel":           v.Channel,
+			"enabled":           v.Enabled,
+			"extended_pan_id":   v.ExtendedPanId,
+			"pan_id":            v.PanId,
+			"power":             v.Power,
+			"power_mode":        v.PowerMode,
+			"type":              v.ZigbeeConfigType,
+			"vostio_network_id": v.VostioNetworkId,
 		})
 
 	return objVal, diags
@@ -23743,6 +25001,22 @@ func (v ZigbeeConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Power.Equal(other.Power) {
+		return false
+	}
+
+	if !v.PowerMode.Equal(other.PowerMode) {
+		return false
+	}
+
+	if !v.ZigbeeConfigType.Equal(other.ZigbeeConfigType) {
+		return false
+	}
+
+	if !v.VostioNetworkId.Equal(other.VostioNetworkId) {
+		return false
+	}
+
 	return true
 }
 
@@ -23756,10 +25030,14 @@ func (v ZigbeeConfigValue) Type(ctx context.Context) attr.Type {
 
 func (v ZigbeeConfigValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
-		"allow_join":      basetypes.StringType{},
-		"channel":         basetypes.Int64Type{},
-		"enabled":         basetypes.BoolType{},
-		"extended_pan_id": basetypes.StringType{},
-		"pan_id":          basetypes.StringType{},
+		"allow_join":        basetypes.StringType{},
+		"channel":           basetypes.Int64Type{},
+		"enabled":           basetypes.BoolType{},
+		"extended_pan_id":   basetypes.StringType{},
+		"pan_id":            basetypes.StringType{},
+		"power":             basetypes.Int64Type{},
+		"power_mode":        basetypes.StringType{},
+		"type":              basetypes.StringType{},
+		"vostio_network_id": basetypes.StringType{},
 	}
 }

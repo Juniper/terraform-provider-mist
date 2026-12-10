@@ -121,6 +121,11 @@ func SdkToTerraform(ctx context.Context, data *models.SiteSetting) (SiteSettingM
 		juniperSrx = juniperSrxSdkToTerraform(ctx, &diags, data.JuniperSrx)
 	}
 
+	var mnhaConfig = NewMnhaConfigValueNull()
+	if data.MnhaConfig != nil {
+		mnhaConfig = mnhaConfigSdkToTerraform(ctx, &diags, data.MnhaConfig)
+	}
+
 	var iotproxy = NewIotproxyValueNull()
 	if data.Iotproxy != nil {
 		iotproxy = iotproxySdkToTerraform(ctx, &diags, data.Iotproxy)
@@ -377,6 +382,7 @@ func SdkToTerraform(ctx context.Context, data *models.SiteSetting) (SiteSettingM
 		Iotproxy:                     iotproxy,
 		Led:                          led,
 		Marvis:                       marvis,
+		MnhaConfig:                   mnhaConfig,
 		Occupancy:                    occupancy,
 		PersistConfigOnDevice:        persistConfigOnDevice,
 		Proxy:                        proxy,

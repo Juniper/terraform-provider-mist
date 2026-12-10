@@ -60,6 +60,9 @@ func routingPolicyTermMatchingTerraformToSdk(ctx context.Context, d basetypes.Ob
 			}
 			data.Protocol = items
 		}
+		if !plan.Tag.IsNull() && !plan.Tag.IsUnknown() {
+			data.Tag = mistutils.ListOfIntTerraformToSdk(plan.Tag)
+		}
 		return &data
 	}
 }

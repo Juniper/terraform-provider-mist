@@ -67,7 +67,7 @@ func (d *constApplicationsDataSource) Read(ctx context.Context, req datasource.R
 	}
 
 	// Read API call logic
-	data, err := d.client.ConstantsDefinitions().ListApplications(ctx)
+	data, err := d.client.ConstantsDefinitions().ListApplications(ctx, nil)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error getting Application Definitions",

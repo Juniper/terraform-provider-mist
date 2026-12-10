@@ -151,6 +151,12 @@ func TerraformToSdk(ctx context.Context, plan *SiteSettingModel) (*models.SiteSe
 		unset["-marvis"] = ""
 	}
 
+	if !plan.MnhaConfig.IsNull() && !plan.MnhaConfig.IsUnknown() {
+		data.MnhaConfig = mnhaConfigTerraformToSdk(ctx, &diags, plan.MnhaConfig)
+	} else {
+		unset["-mnha_config"] = ""
+	}
+
 	if !plan.Occupancy.IsNull() && !plan.Occupancy.IsUnknown() {
 		data.Occupancy = occupancyTerraformToSdk(plan.Occupancy)
 	} else {

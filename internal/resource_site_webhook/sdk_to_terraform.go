@@ -31,7 +31,7 @@ func SdkToTerraform(ctx context.Context, d *models.Webhook) (SiteWebhookModel, d
 	var oauth2TokenUrl types.String
 	var oauth2Username types.String
 	var orgId types.String
-	var rules = types.ListNull(RulesValue{}.Type(ctx))
+	var rules = types.MapNull(mistutils.WebhookRulesType)
 	var secret types.String
 	var singleEventPerMessage types.Bool
 	var siteId types.String
@@ -96,41 +96,7 @@ func SdkToTerraform(ctx context.Context, d *models.Webhook) (SiteWebhookModel, d
 		orgId = types.StringValue(d.OrgId.String())
 	}
 	if d.Rules != nil {
-		var rulesList []RulesValue
-		for _, r := range d.Rules {
-			var action basetypes.StringValue
-			var matching = types.MapNull(types.ListType{ElemType: types.StringType})
-			var topic basetypes.StringValue
-			if r.Action != nil {
-				action = types.StringValue(string(*r.Action))
-			}
-			if r.Matching != nil {
-				m := make(map[string]attr.Value)
-				for k, v := range r.Matching {
-					var items []attr.Value
-					for _, s := range v {
-						items = append(items, types.StringValue(s))
-					}
-					l, e := types.ListValue(types.StringType, items)
-					diags.Append(e...)
-					m[k] = l
-				}
-				mp, e := types.MapValue(types.ListType{ElemType: types.StringType}, m)
-				diags.Append(e...)
-				matching = mp
-			}
-			topic = types.StringValue(r.Topic)
-			rv, e := NewRulesValue(RulesValue{}.AttributeTypes(ctx), map[string]attr.Value{
-				"action":   action,
-				"matching": matching,
-				"topic":    topic,
-			})
-			diags.Append(e...)
-			rulesList = append(rulesList, rv)
-		}
-		rl, e := types.ListValueFrom(ctx, RulesValue{}.Type(ctx), rulesList)
-		diags.Append(e...)
-		rules = rl
+		rules = mistutils.WebhookRulesSdkToTerraform(ctx, &diags, d.Rules)
 	}
 	if d.Secret.Value() != nil {
 		secret = types.StringValue(*d.Secret.Value())

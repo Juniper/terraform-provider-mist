@@ -13,7 +13,7 @@ import (
 )
 
 func syntheticTestWanSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.SynthetictestConfigWanSpeedtest) basetypes.ObjectValue {
-	var disabled basetypes.BoolValue
+	var disabled = types.BoolValue(false)
 	var timeOfDay basetypes.StringValue
 
 	if d != nil && d.Disabled != nil {

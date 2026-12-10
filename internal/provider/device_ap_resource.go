@@ -122,7 +122,7 @@ func (r *deviceApResource) Create(ctx context.Context, req resource.CreateReques
 		resp.Diagnostics.AddError("Unable to unmarshal API response", err.Error())
 		return
 	}
-	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp)
+	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -187,7 +187,8 @@ func (r *deviceApResource) Read(ctx context.Context, _ resource.ReadRequest, res
 		return
 	}
 
-	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp)
+	previousState := state
+	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp, &previousState)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -264,7 +265,7 @@ func (r *deviceApResource) Update(ctx context.Context, req resource.UpdateReques
 		resp.Diagnostics.AddError("Unable to unmarshal API response", err.Error())
 		return
 	}
-	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp)
+	state, diags = resource_device_ap.SdkToTerraform(ctx, &mistAp, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

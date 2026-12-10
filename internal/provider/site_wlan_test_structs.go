@@ -47,6 +47,7 @@ type SiteWlanModel struct {
 	DynamicVlan                          *SiteWlanDynamicVlanValue        `hcl:"dynamic_vlan"`
 	EnableFtm                            *bool                            `hcl:"enable_ftm"`
 	EnableLocalKeycaching                *bool                            `hcl:"enable_local_keycaching"`
+	EnableMlo                            *bool                            `hcl:"enable_mlo"`
 	EnableWirelessBridging               *bool                            `hcl:"enable_wireless_bridging"`
 	EnableWirelessBridgingDhcpTracking   *bool                            `hcl:"enable_wireless_bridging_dhcp_tracking"`
 	Enabled                              *bool                            `hcl:"enabled"`
@@ -81,6 +82,7 @@ type SiteWlanModel struct {
 	SiteId                               string                           `hcl:"site_id"`
 	SleExcluded                          *bool                            `hcl:"sle_excluded"`
 	Ssid                                 string                           `hcl:"ssid"`
+	TimezoneIe                           *bool                            `hcl:"timezone_ie"`
 	UseEapolV1                           *bool                            `hcl:"use_eapol_v1"`
 	VlanEnabled                          *bool                            `hcl:"vlan_enabled"`
 	VlanId                               *string                          `hcl:"vlan_id"`
@@ -141,6 +143,7 @@ type SiteWlanOthersValue struct {
 
 type SiteWlanAuthValue struct {
 	AnticlogThreshold      *int64   `cty:"anticlog_threshold" hcl:"anticlog_threshold"`
+	DisableGtkRekey        *bool    `cty:"disable_gtk_rekey" hcl:"disable_gtk_rekey"`
 	EapReauth              *bool    `cty:"eap_reauth" hcl:"eap_reauth"`
 	EnableBeaconProtection *bool    `cty:"enable_beacon_protection" hcl:"enable_beacon_protection"`
 	EnableGcmp256          *bool    `cty:"enable_gcmp256" hcl:"enable_gcmp256"`

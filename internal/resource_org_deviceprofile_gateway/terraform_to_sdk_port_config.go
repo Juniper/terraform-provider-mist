@@ -168,6 +168,10 @@ func gatewayIpConfigTerraformToSdk(ctx context.Context, data basetypes.ObjectVal
 		result.Ip6 = plan.Ip6.ValueStringPointer()
 	}
 
+	if plan.MnhaVip.ValueStringPointer() != nil {
+		result.MnhaVip = plan.MnhaVip.ValueStringPointer()
+	}
+
 	if plan.Netmask.ValueStringPointer() != nil {
 		result.Netmask = plan.Netmask.ValueStringPointer()
 	}

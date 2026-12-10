@@ -113,6 +113,7 @@ resource "mist_org_gatewaytemplate" "gatewaytemplate_one" {
 - `dns_override` (Boolean) Whether DNS server and suffix settings in this template override inherited values
 - `dns_servers` (List of String) DNS servers provided by this gateway template
 - `dns_suffix` (List of String) DNS search suffixes provided by this gateway template
+- `enable_zone_based_policies` (Boolean) SRX only, optional. When enabled, the security policy is generated from the org zone policies (`zonepolicies`) and `service_policies` are no longer used to generate the security policy
 - `extra_routes` (Attributes Map) Additional IPv4 route defaults in this gateway template (see [below for nested schema](#nestedatt--extra_routes))
 - `extra_routes6` (Attributes Map) Additional IPv6 route defaults in this gateway template (see [below for nested schema](#nestedatt--extra_routes6))
 - `gateway_mgmt` (Attributes) Management-plane defaults provided by this gateway template (see [below for nested schema](#nestedatt--gateway_mgmt))
@@ -128,6 +129,7 @@ resource "mist_org_gatewaytemplate" "gatewaytemplate_one" {
 - `router_id` (String) Auto assigned if not set
 - `routing_policies` (Attributes Map) Routing policy defaults applied by this gateway template (see [below for nested schema](#nestedatt--routing_policies))
 - `service_policies` (Attributes List) Traffic service policy defaults enforced by this gateway template (see [below for nested schema](#nestedatt--service_policies))
+- `snmp_config` (Attributes) SNMP configuration applied by this gateway template, SRX only. Authorization is always read-only (see [below for nested schema](#nestedatt--snmp_config))
 - `ssr_additional_config_cmds` (List of String) additional CLI commands to append to the generated SSR config. **Note**: no check is done
 - `tunnel_configs` (Attributes Map) Property key is the tunnel name (see [below for nested schema](#nestedatt--tunnel_configs))
 - `tunnel_provider_options` (Attributes) Provider-specific tunnel options defined by this gateway template (see [below for nested schema](#nestedatt--tunnel_provider_options))
@@ -403,6 +405,27 @@ Optional:
 Optional:
 
 - `enabled` (Boolean) Whether MNHA mode is enabled
+- `icl` (Attributes) Inter-Chassis Link (ICL) settings between the two MNHA nodes (see [below for nested schema](#nestedatt--mnha_config--icl))
+- `node_macs` (List of String) Cluster membership, positional. Index 0 is `node0`, index 1 is `node1`
+- `redundancy_groups` (Attributes Map) Redundancy groups (SRGs) overrides, keyed by the redundancy group number. Override-only: by default the primary node derives from the group number (odd -> `node0`, even -> `node1`, mirroring the chassis cluster RG1-node0/RG2-node1 convention, so active/active is SRG1 on `node0` and SRG2 on `node1`). Only list a group to override the default primary node or to set its shared `probe_host` (see [below for nested schema](#nestedatt--mnha_config--redundancy_groups))
+
+<a id="nestedatt--mnha_config--icl"></a>
+### Nested Schema for `mnha_config.icl`
+
+Optional:
+
+- `back_to_back` (Boolean) Whether the ICL is directly wired between the two nodes
+- `encrypted` (Boolean) Whether the ICL is encrypted (IPsec)
+
+
+<a id="nestedatt--mnha_config--redundancy_groups"></a>
+### Nested Schema for `mnha_config.redundancy_groups`
+
+Optional:
+
+- `primary_node` (String) Node that is primary for this redundancy group. enum: `node0`, `node1`.
+- `probe_host` (String) SRG activeness-probe destination IP, the same for all nodes. Defaults to the port's gateway. The source IP is automatically the node loopback router-id
+
 
 
 <a id="nestedatt--networks"></a>
@@ -612,7 +635,7 @@ Optional:
 
 Required:
 
-- `usage` (String) Logical usage assigned to the port. enum: `ha_control`, `ha_data`, `lan`, `wan`.
+- `usage` (String) Logical usage assigned to the port. `ha_link` is the MNHA link port. enum: `ha_control`, `ha_data`, `ha_link`, `lan`, `wan`.
 
 Optional:
 
@@ -674,6 +697,7 @@ Optional:
 - `gateway6` (String) Except for out-of_band interface (vme/em0/fxp0). Interface Default Gateway IPv6 Address (i.e. "2001:db8::1") or a Variable (i.e. "{{myvar}}")
 - `ip` (String) Interface IP address (i.e. "192.168.1.8") or a Variable (i.e. "{{myvar}}")
 - `ip6` (String) Interface IPv6 Address (i.e. "2001:db8::123") or a Variable (i.e. "{{myvar}}")
+- `mnha_vip` (String) For SRX MNHA only. Virtual IP address shared by the two nodes on this interface
 - `netmask` (String) Used only if `subnet` is not specified in `networks`. Interface Netmask (i.e. "/24") or a Variable (i.e. "{{myvar}}")
 - `netmask6` (String) Used only if `subnet` is not specified in `networks`. Interface IPv6 Netmask (i.e. "/64") or a Variable (i.e. "{{myvar}}")
 - `network` (String) Optional, the network to be used for mgmt
@@ -956,6 +980,207 @@ Optional:
 
 - `enabled` (Boolean) Whether syslog logging is enabled for the service policy
 - `server_names` (List of String) Names of syslog servers that receive logs for this service policy
+
+
+
+<a id="nestedatt--snmp_config"></a>
+### Nested Schema for `snmp_config`
+
+Optional:
+
+- `client_list` (Attributes List) SNMP client allowlists that can be referenced by communities (see [below for nested schema](#nestedatt--snmp_config--client_list))
+- `contact` (String) Administrative contact string advertised through SNMP
+- `description` (String) Device description string advertised through SNMP
+- `enabled` (Boolean) Whether SNMP is enabled
+- `engine_id` (String) SNMP engine ID used for SNMPv3
+- `engine_id_type` (String) Method used to derive the SNMP engine ID. enum: `local`, `use_mac_address`.
+- `location` (String) Physical location string advertised through SNMP
+- `name` (String) System name advertised through SNMP
+- `network` (String) Management network used for SNMP traffic
+- `trap_groups` (Attributes List) SNMP trap group definitions (see [below for nested schema](#nestedatt--snmp_config--trap_groups))
+- `v2c_config` (Attributes List) SNMPv2c community configuration entries for this SNMP profile (see [below for nested schema](#nestedatt--snmp_config--v2c_config))
+- `v3_config` (Attributes) SNMPv3 user, VACM, notify, and target configuration (see [below for nested schema](#nestedatt--snmp_config--v3_config))
+- `views` (Attributes List) SNMP MIB view definitions (see [below for nested schema](#nestedatt--snmp_config--views))
+
+<a id="nestedatt--snmp_config--client_list"></a>
+### Nested Schema for `snmp_config.client_list`
+
+Optional:
+
+- `client_list_name` (String) Name of the SNMP client list
+- `clients` (List of String) SNMP client IP addresses or CIDR ranges allowed by this list
+
+
+<a id="nestedatt--snmp_config--trap_groups"></a>
+### Nested Schema for `snmp_config.trap_groups`
+
+Optional:
+
+- `categories` (List of String) Trap categories included in this SNMP trap group
+- `group_name` (String) Trap group name for this SNMP trap group
+- `targets` (List of String) Trap target addresses for this SNMP trap group
+- `version` (String) SNMP trap protocol version used by this group. enum: `all`, `v1`, `v2`.
+
+
+<a id="nestedatt--snmp_config--v2c_config"></a>
+### Nested Schema for `snmp_config.v2c_config`
+
+Optional:
+
+- `authorization` (String) Access level for the SNMPv2c community
+- `client_list_name` (String) SNMP client list name referenced by this community
+- `community_name` (String) SNMPv2c community string name
+- `view` (String) SNMP view name that must be defined in the views list
+
+
+<a id="nestedatt--snmp_config--v3_config"></a>
+### Nested Schema for `snmp_config.v3_config`
+
+Optional:
+
+- `notify` (Attributes List) SNMPv3 notification definitions used for traps and informs (see [below for nested schema](#nestedatt--snmp_config--v3_config--notify))
+- `notify_filter` (Attributes List) SNMPv3 notification filter profiles (see [below for nested schema](#nestedatt--snmp_config--v3_config--notify_filter))
+- `target_address` (Attributes List) SNMPv3 notification target addresses (see [below for nested schema](#nestedatt--snmp_config--v3_config--target_address))
+- `target_parameters` (Attributes List) SNMPv3 target parameter profiles (see [below for nested schema](#nestedatt--snmp_config--v3_config--target_parameters))
+- `usm` (Attributes List) SNMPv3 USM engine configurations (see [below for nested schema](#nestedatt--snmp_config--v3_config--usm))
+- `vacm` (Attributes) SNMPv3 VACM access control configuration (see [below for nested schema](#nestedatt--snmp_config--v3_config--vacm))
+
+<a id="nestedatt--snmp_config--v3_config--notify"></a>
+### Nested Schema for `snmp_config.v3_config.notify`
+
+Optional:
+
+- `name` (String) Identifier for this SNMPv3 notification definition
+- `tag` (String) Notification tag used to select target addresses
+- `type` (String) Delivery mode for this SNMPv3 notification, such as trap or inform
+
+
+<a id="nestedatt--snmp_config--v3_config--notify_filter"></a>
+### Nested Schema for `snmp_config.v3_config.notify_filter`
+
+Optional:
+
+- `categories` (List of String) CX only. List of SNMP trap group categories included in this filter profile. See https://www.juniper.net/documentation/software/topics/task/configuration/snmp-trap-groups-configuring-junos-nm.html for valid category names.
+- `contents` (Attributes List) OID filter rules in this notification filter profile (see [below for nested schema](#nestedatt--snmp_config--v3_config--notify_filter--contents))
+- `profile_name` (String) Notification filter profile name
+
+<a id="nestedatt--snmp_config--v3_config--notify_filter--contents"></a>
+### Nested Schema for `snmp_config.v3_config.notify_filter.contents`
+
+Optional:
+
+- `include` (Boolean) Whether the matching OID subtree is included
+- `oid` (String) Matched OID subtree for this notification filter rule
+
+
+
+<a id="nestedatt--snmp_config--v3_config--target_address"></a>
+### Nested Schema for `snmp_config.v3_config.target_address`
+
+Optional:
+
+- `address` (String) IP address or hostname of the SNMP target
+- `address_mask` (String) Mask applied to the SNMP target address
+- `port` (String) UDP port used by the SNMP target
+- `tag_list` (String) Set of notification tags for this target address; use spaces between multiple tags
+- `target_address_name` (String) Name of the SNMP target address entry
+- `target_parameters` (String) Target parameter profile referenced by this target address
+
+
+<a id="nestedatt--snmp_config--v3_config--target_parameters"></a>
+### Nested Schema for `snmp_config.v3_config.target_parameters`
+
+Optional:
+
+- `message_processing_model` (String) SNMP message processing model used by this target parameter profile. enum: `v1`, `v2c`, `v3`.
+- `name` (String) Target parameter profile name
+- `notify_filter` (String) Notification filter profile referenced by this target parameter profile
+- `security_level` (String) Required security level for this target parameter profile. enum: `authentication`, `none`, `privacy`.
+- `security_model` (String) Required security model for this target parameter profile. enum: `usm`, `v1`, `v2c`.
+- `security_name` (String) USM security name referenced by this target parameter profile
+
+
+<a id="nestedatt--snmp_config--v3_config--usm"></a>
+### Nested Schema for `snmp_config.v3_config.usm`
+
+Optional:
+
+- `engine_type` (String) SNMP engine type used for this USM configuration. enum: `local_engine`, `remote_engine`.
+- `remote_engine_id` (String) Required only if `engine_type`==`remote_engine`
+- `users` (Attributes List) SNMPv3 USM users for this engine (see [below for nested schema](#nestedatt--snmp_config--v3_config--usm--users))
+
+<a id="nestedatt--snmp_config--v3_config--usm--users"></a>
+### Nested Schema for `snmp_config.v3_config.usm.users`
+
+Optional:
+
+- `authentication_password` (String, Sensitive) Not required if `authentication_type`==`authentication-none`. Include alphabetic, numeric, and special characters, but it cannot include control characters.
+- `authentication_type` (String) Authentication protocol used by this SNMPv3 USM user. enum: `authentication-md5`, `authentication-none`, `authentication-sha`, `authentication-sha224`, `authentication-sha256`, `authentication-sha384`, `authentication-sha512`.
+- `encryption_password` (String, Sensitive) Not required if `encryption_type`==`privacy-none`. Include alphabetic, numeric, and special characters, but it cannot include control characters
+- `encryption_type` (String) Privacy protocol used by this SNMPv3 USM user. enum: `privacy-3des`, `privacy-aes128`, `privacy-des`, `privacy-none`.
+- `name` (String) Username for the SNMPv3 USM user
+
+
+
+<a id="nestedatt--snmp_config--v3_config--vacm"></a>
+### Nested Schema for `snmp_config.v3_config.vacm`
+
+Optional:
+
+- `access` (Attributes List) VACM access rules for SNMPv3 (see [below for nested schema](#nestedatt--snmp_config--v3_config--vacm--access))
+- `security_to_group` (Attributes) VACM security-name to group mappings (see [below for nested schema](#nestedatt--snmp_config--v3_config--vacm--security_to_group))
+
+<a id="nestedatt--snmp_config--v3_config--vacm--access"></a>
+### Nested Schema for `snmp_config.v3_config.vacm.access`
+
+Optional:
+
+- `group_name` (String) SNMP VACM group name
+- `prefix_list` (Attributes List) Context prefix rules for this VACM group (see [below for nested schema](#nestedatt--snmp_config--v3_config--vacm--access--prefix_list))
+
+<a id="nestedatt--snmp_config--v3_config--vacm--access--prefix_list"></a>
+### Nested Schema for `snmp_config.v3_config.vacm.access.prefix_list`
+
+Optional:
+
+- `context_prefix` (String) Context prefix for this VACM access rule. Required only if `type`==`context_prefix`
+- `notify_view` (String) Notify view name referenced by this VACM access rule
+- `read_view` (String) Read view name referenced by this VACM access rule
+- `security_level` (String) Required security level for this VACM access rule. enum: `authentication`, `none`, `privacy`.
+- `security_model` (String) Required security model for this VACM access rule. enum: `any`, `usm`, `v1`, `v2c`.
+- `type` (String) VACM context matching type for this access rule. enum: `context_prefix`, `default_context_prefix`.
+- `write_view` (String) Write view name referenced by this VACM access rule
+
+
+
+<a id="nestedatt--snmp_config--v3_config--vacm--security_to_group"></a>
+### Nested Schema for `snmp_config.v3_config.vacm.security_to_group`
+
+Optional:
+
+- `content` (Attributes List) VACM security-name to group mapping entries (see [below for nested schema](#nestedatt--snmp_config--v3_config--vacm--security_to_group--content))
+- `security_model` (String) Required security model for these VACM group mappings. enum: `usm`, `v1`, `v2c`.
+
+<a id="nestedatt--snmp_config--v3_config--vacm--security_to_group--content"></a>
+### Nested Schema for `snmp_config.v3_config.vacm.security_to_group.content`
+
+Optional:
+
+- `group` (String) VACM group name referenced by this mapping
+- `security_name` (String) Name of the SNMP security principal mapped to a VACM group
+
+
+
+
+
+<a id="nestedatt--snmp_config--views"></a>
+### Nested Schema for `snmp_config.views`
+
+Optional:
+
+- `include` (Boolean) Whether the root OID is included in this SNMP view
+- `oid` (String) Root OID for this SNMP view
+- `view_name` (String) Name of the SNMP MIB view definition
 
 
 

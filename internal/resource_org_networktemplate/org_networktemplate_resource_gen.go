@@ -5,9 +5,7 @@ package resource_org_networktemplate
 import (
 	"context"
 	"fmt"
-	"strings"
-
-	mistvalidator "github.com/Juniper/terraform-provider-mist/internal/validators"
+	"github.com/Juniper/terraform-provider-mist/internal/validators"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
@@ -27,6 +25,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
@@ -320,8 +320,8 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 									},
 									"hold_time": schema.Int64Attribute{
 										Optional:            true,
-										Description:         "BGP hold time for this neighbor.",
-										MarkdownDescription: "BGP hold time for this neighbor.",
+										Description:         "BGP hold time for this neighbor. enum: `0`.",
+										MarkdownDescription: "BGP hold time for this neighbor. enum: `0`.",
 										Validators: []validator.Int64{
 											int64validator.Any(int64validator.OneOf(0), int64validator.Between(3, 65535)),
 										},
@@ -479,7 +479,7 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Route metric for the IPv4 static route",
 							MarkdownDescription: "Route metric for the IPv4 static route",
 							Validators: []validator.Int64{
-								int64validator.Between(0, 2147483647),
+								int64validator.Between(0, 4294967295),
 							},
 						},
 						"next_qualified": schema.MapNestedAttribute{
@@ -519,7 +519,15 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Route preference for the IPv4 static route",
 							MarkdownDescription: "Route preference for the IPv4 static route",
 							Validators: []validator.Int64{
-								int64validator.Between(0, 2147483647),
+								int64validator.Between(0, 4294967295),
+							},
+						},
+						"tag": schema.Int64Attribute{
+							Optional:            true,
+							Description:         "Optional route tag usable by routing policy. AOS-CX supports `1-4294967295`",
+							MarkdownDescription: "Optional route tag usable by routing policy. AOS-CX supports `1-4294967295`",
+							Validators: []validator.Int64{
+								int64validator.Between(1, 4294967295),
 							},
 						},
 						"via": schema.StringAttribute{
@@ -661,8 +669,10 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"peg_enabled": schema.BoolAttribute{
 						Optional:            true,
+						Computed:            true,
 						Description:         "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
 						MarkdownDescription: "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
+						Default:             booldefault.StaticBool(false),
 					},
 					"rp_ip": schema.StringAttribute{
 						Optional:            true,
@@ -686,8 +696,10 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 					},
 					"sbd_wan_rpf": schema.BoolAttribute{
 						Optional:            true,
+						Computed:            true,
 						Description:         "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
 						MarkdownDescription: "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
+						Default:             booldefault.StaticBool(false),
 					},
 				},
 				CustomType: MulticastConfigType{
@@ -738,6 +750,9 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"multicast": schema.SingleNestedAttribute{
 							Attributes: map[string]schema.Attribute{
+								"disable_pim": schema.StringAttribute{
+									Optional: true,
+								},
 								"enabled": schema.BoolAttribute{
 									Optional:            true,
 									Description:         "Whether to enable IGMP snooping on this VLAN",
@@ -839,7 +854,6 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 									"auth_keys": schema.MapAttribute{
 										ElementType:         types.StringType,
 										Optional:            true,
-										Sensitive:           true,
 										Description:         "Required if `auth_type`==`md5`. Property key is the key number",
 										MarkdownDescription: "Required if `auth_type`==`md5`. Property key is the key number",
 										Validators: []validator.Map{
@@ -849,7 +863,6 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 									},
 									"auth_password": schema.StringAttribute{
 										Optional:            true,
-										Sensitive:           true,
 										Description:         "Required if `auth_type`==`password`, the password, max length is 8",
 										MarkdownDescription: "Required if `auth_type`==`password`, the password, max length is 8",
 										Validators: []validator.String{
@@ -1200,6 +1213,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 								mistvalidator.AllowedWhenValueIsWithDefault(path.MatchRelative().AtParent().AtName("port_auth"), types.StringValue("dot1x"), types.BoolValue(false)),
 							},
 						},
+						"keep_session_for_idle_client": schema.BoolAttribute{
+							Optional:            true,
+							Description:         "When `port_auth`==`dot1x`, enabling no-mac-table-binding keeps the authentication session active even after the client MAC ages out of the Ethernet switching table. Default is false",
+							MarkdownDescription: "When `port_auth`==`dot1x`, enabling no-mac-table-binding keeps the authentication session active even after the client MAC ages out of the Ethernet switching table. Default is false",
+						},
 						"mac_auth_only": schema.BoolAttribute{
 							Optional:            true,
 							Description:         "Only if `mode`!=`dynamic` and `enable_mac_auth`==`true`",
@@ -1238,6 +1256,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 								),
 								mistvalidator.ForbiddenWhenValueIsWithDefault(path.MatchRelative().AtParent().AtName("mode"), types.StringValue("dynamic"), types.StringValue("0")),
 							},
+						},
+						"mcast_router_link": schema.BoolAttribute{
+							Optional:            true,
+							Description:         "For a bridged-overlay fabric (no PIM/eOISM), flag a port (ESI-LAG or plain trunk) that faces an external PIM router. Every multicast-enabled network carried on the port gets `igmp-snooping <vlan> interface <intf> multicast-router-interface`, so IGMP reports and multicast traffic forward toward that external router",
+							MarkdownDescription: "For a bridged-overlay fabric (no PIM/eOISM), flag a port (ESI-LAG or plain trunk) that faces an external PIM router. Every multicast-enabled network carried on the port gets `igmp-snooping <vlan> interface <intf> multicast-router-interface`, so IGMP reports and multicast traffic forward toward that external router",
 						},
 						"mode": schema.StringAttribute{
 							Optional:            true,
@@ -1279,8 +1302,10 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"no_local_port_config": schema.BoolAttribute{
 							Optional:            true,
+							Computed:            true,
 							Description:         "Whether this port usage can be overridden in local port configuration",
 							MarkdownDescription: "Whether this port usage can be overridden in local port configuration",
+							Default:             booldefault.StaticBool(false),
 						},
 						"persist_mac": schema.BoolAttribute{
 							Optional:            true,
@@ -1337,10 +1362,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"reauth_interval": schema.StringAttribute{
 							Optional:            true,
-							Description:         "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval range between 10 and 65535 (default: 3600)",
-							MarkdownDescription: "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval range between 10 and 65535 (default: 3600)",
+							Description:         "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
+							MarkdownDescription: "Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)",
 							Validators: []validator.String{
 								stringvalidator.Any(
+									mistvalidator.ParseInt(0, 0),
 									mistvalidator.ParseInt(10, 65535),
 									mistvalidator.ParseVar(),
 								),
@@ -1434,11 +1460,13 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"server_fail_retry_interval": schema.Int64Attribute{
 							Optional:            true,
+							Computed:            true,
 							Description:         "Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Interval, in seconds. Sets the wait time before retrying authentication after RADIUS failure to reduce client flapping. Range 120-65535",
 							MarkdownDescription: "Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Interval, in seconds. Sets the wait time before retrying authentication after RADIUS failure to reduce client flapping. Range 120-65535",
 							Validators: []validator.Int64{
 								int64validator.Between(120, 65535),
 							},
+							Default: int64default.StaticInt64(120),
 						},
 						"server_reject_network": schema.StringAttribute{
 							Optional:            true,
@@ -1775,6 +1803,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						Optional:            true,
 						Description:         "Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip",
 						MarkdownDescription: "Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip",
+					},
+					"no_resolve_radius_hostname": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname",
+						MarkdownDescription: "By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname",
 					},
 					"source_ip": schema.StringAttribute{
 						Optional:            true,
@@ -2386,6 +2419,12 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 														),
 													),
 												},
+											},
+											"tag": schema.ListAttribute{
+												ElementType:         types.Int64Type,
+												Optional:            true,
+												Description:         "Optional route-tag values to match (1-4294967295), supported on AOS-CX. A route matches when its tag is any value in this list. `extra_routes.tag` remains a scalar integer that sets the tag on a static route",
+												MarkdownDescription: "Optional route-tag values to match (1-4294967295), supported on AOS-CX. A route matches when its tag is any value in this list. `extra_routes.tag` remains a scalar integer that sets the tag on a static route",
 											},
 										},
 										CustomType: MatchingType{
@@ -3183,6 +3222,14 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 										listvalidator.SizeAtLeast(1),
 									},
 								},
+								"aoscx_internal_vlan_range": schema.StringAttribute{
+									Optional:            true,
+									Description:         "AOS-CX only. VLAN IDs reserved for routed-only ports/L3 LAGs; set when no range exists or to avoid data-VLAN conflicts. Format `N-M` (empty string means unset) with 2 <= N < M <= 4094 (M <= 4090 for 10000). Inclusive range size limits: at most 256 IDs for 8320, and at most 1280 IDs for 8325/8325H/10000. When unset/invalid, 6200 silently emits `4041-4094`; the `4041-4094` defaults of 8320/8325/8325H and `4019-4090` of 10000 are factory-only",
+									MarkdownDescription: "AOS-CX only. VLAN IDs reserved for routed-only ports/L3 LAGs; set when no range exists or to avoid data-VLAN conflicts. Format `N-M` (empty string means unset) with 2 <= N < M <= 4094 (M <= 4090 for 10000). Inclusive range size limits: at most 256 IDs for 8320, and at most 1280 IDs for 8325/8325H/10000. When unset/invalid, 6200 silently emits `4041-4094`; the `4041-4094` defaults of 8320/8325/8325H and `4019-4090` of 10000 are factory-only",
+									Validators: []validator.String{
+										stringvalidator.RegexMatches(regexp.MustCompile("^(\\d{1,4}-\\d{1,4})?$"), ""),
+									},
+								},
 								"default_port_usage": schema.StringAttribute{
 									Optional:            true,
 									Computed:            true,
@@ -3609,6 +3656,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "Whether to suppress alarms when the switch out-of-band management interface is down",
 						MarkdownDescription: "Whether to suppress alarms when the switch out-of-band management interface is down",
 					},
+					"enable_hw_resource_monitor": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Alarm before a switch forwarding table (MAC, routes, next-hops) fills up, instead of silently dropping traffic",
+						MarkdownDescription: "Alarm before a switch forwarding table (MAC, routes, next-hops) fills up, instead of silently dropping traffic",
+					},
 					"fips_enabled": schema.BoolAttribute{
 						Optional:            true,
 						Description:         "Whether FIPS mode is enabled on the switch",
@@ -3808,9 +3860,6 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 											Computed:            true,
 											Description:         "Unique identifier for this RADIUS authentication server entry",
 											MarkdownDescription: "Unique identifier for this RADIUS authentication server entry",
-											PlanModifiers: []planmodifier.String{
-												stringplanmodifier.UseStateForUnknown(),
-											},
 										},
 										"port": schema.StringAttribute{
 											Optional:            true,
@@ -4033,8 +4082,10 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"peg_enabled": schema.BoolAttribute{
 									Optional:            true,
+									Computed:            true,
 									Description:         "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
 									MarkdownDescription: "When `true`, enables the PIM EVPN Gateway on `is_l3_border` devices. Required for external sources or receivers in EVPN topologies.",
+									Default:             booldefault.StaticBool(false),
 								},
 								"rp_ip": schema.StringAttribute{
 									Optional:            true,
@@ -4058,8 +4109,10 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 								},
 								"sbd_wan_rpf": schema.BoolAttribute{
 									Optional:            true,
+									Computed:            true,
 									Description:         "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
 									MarkdownDescription: "When `true` on PEG borders, builds an eBGP mesh between PEG borders over SBD IRBs so WAN-learned routes can satisfy the PIM RPF check during a border WAN-uplink failure.",
+									Default:             booldefault.StaticBool(false),
 								},
 							},
 							CustomType: MulticastConfigType{
@@ -8476,6 +8529,24 @@ func (t ExtraRoutesType) ValueFromObject(ctx context.Context, in basetypes.Objec
 			fmt.Sprintf(`preference expected to be basetypes.Int64Value, was: %T`, preferenceAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return nil, diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.Int64Value, was: %T`, tagAttribute))
+	}
+
 	viaAttribute, ok := attributes["via"]
 
 	if !ok {
@@ -8504,6 +8575,7 @@ func (t ExtraRoutesType) ValueFromObject(ctx context.Context, in basetypes.Objec
 		NextQualified: nextQualifiedVal,
 		NoResolve:     noResolveVal,
 		Preference:    preferenceVal,
+		Tag:           tagVal,
 		Via:           viaVal,
 		state:         attr.ValueStateKnown,
 	}, diags
@@ -8662,6 +8734,24 @@ func NewExtraRoutesValue(attributeTypes map[string]attr.Type, attributes map[str
 			fmt.Sprintf(`preference expected to be basetypes.Int64Value, was: %T`, preferenceAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return NewExtraRoutesValueUnknown(), diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.Int64Value)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.Int64Value, was: %T`, tagAttribute))
+	}
+
 	viaAttribute, ok := attributes["via"]
 
 	if !ok {
@@ -8690,6 +8780,7 @@ func NewExtraRoutesValue(attributeTypes map[string]attr.Type, attributes map[str
 		NextQualified: nextQualifiedVal,
 		NoResolve:     noResolveVal,
 		Preference:    preferenceVal,
+		Tag:           tagVal,
 		Via:           viaVal,
 		state:         attr.ValueStateKnown,
 	}, diags
@@ -8768,12 +8859,13 @@ type ExtraRoutesValue struct {
 	NextQualified basetypes.MapValue    `tfsdk:"next_qualified"`
 	NoResolve     basetypes.BoolValue   `tfsdk:"no_resolve"`
 	Preference    basetypes.Int64Value  `tfsdk:"preference"`
+	Tag           basetypes.Int64Value  `tfsdk:"tag"`
 	Via           basetypes.StringValue `tfsdk:"via"`
 	state         attr.ValueState
 }
 
 func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 6)
+	attrTypes := make(map[string]tftypes.Type, 7)
 
 	var val tftypes.Value
 	var err error
@@ -8785,13 +8877,14 @@ func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 	}.TerraformType(ctx)
 	attrTypes["no_resolve"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["preference"] = basetypes.Int64Type{}.TerraformType(ctx)
+	attrTypes["tag"] = basetypes.Int64Type{}.TerraformType(ctx)
 	attrTypes["via"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 6)
+		vals := make(map[string]tftypes.Value, 7)
 
 		val, err = v.Discard.ToTerraformValue(ctx)
 
@@ -8832,6 +8925,14 @@ func (v ExtraRoutesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, 
 		}
 
 		vals["preference"] = val
+
+		val, err = v.Tag.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["tag"] = val
 
 		val, err = v.Via.ToTerraformValue(ctx)
 
@@ -8907,6 +9008,7 @@ func (v ExtraRoutesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVa
 		},
 		"no_resolve": basetypes.BoolType{},
 		"preference": basetypes.Int64Type{},
+		"tag":        basetypes.Int64Type{},
 		"via":        basetypes.StringType{},
 	}
 
@@ -8926,6 +9028,7 @@ func (v ExtraRoutesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVa
 			"next_qualified": nextQualified,
 			"no_resolve":     v.NoResolve,
 			"preference":     v.Preference,
+			"tag":            v.Tag,
 			"via":            v.Via,
 		})
 
@@ -8967,6 +9070,10 @@ func (v ExtraRoutesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Tag.Equal(other.Tag) {
+		return false
+	}
+
 	if !v.Via.Equal(other.Via) {
 		return false
 	}
@@ -8991,6 +9098,7 @@ func (v ExtraRoutesValue) AttributeTypes(ctx context.Context) map[string]attr.Ty
 		},
 		"no_resolve": basetypes.BoolType{},
 		"preference": basetypes.Int64Type{},
+		"tag":        basetypes.Int64Type{},
 		"via":        basetypes.StringType{},
 	}
 }
@@ -11802,6 +11910,24 @@ func (t MulticastType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 
 	attributes := in.Attributes()
 
+	disablePimAttribute, ok := attributes["disable_pim"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_pim is missing from object`)
+
+		return nil, diags
+	}
+
+	disablePimVal, ok := disablePimAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_pim expected to be basetypes.StringValue, was: %T`, disablePimAttribute))
+	}
+
 	enabledAttribute, ok := attributes["enabled"]
 
 	if !ok {
@@ -11843,6 +11969,7 @@ func (t MulticastType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 	}
 
 	return MulticastValue{
+		DisablePim:  disablePimVal,
 		Enabled:     enabledVal,
 		IgmpVersion: igmpVersionVal,
 		state:       attr.ValueStateKnown,
@@ -11912,6 +12039,24 @@ func NewMulticastValue(attributeTypes map[string]attr.Type, attributes map[strin
 		return NewMulticastValueUnknown(), diags
 	}
 
+	disablePimAttribute, ok := attributes["disable_pim"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`disable_pim is missing from object`)
+
+		return NewMulticastValueUnknown(), diags
+	}
+
+	disablePimVal, ok := disablePimAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`disable_pim expected to be basetypes.StringValue, was: %T`, disablePimAttribute))
+	}
+
 	enabledAttribute, ok := attributes["enabled"]
 
 	if !ok {
@@ -11953,6 +12098,7 @@ func NewMulticastValue(attributeTypes map[string]attr.Type, attributes map[strin
 	}
 
 	return MulticastValue{
+		DisablePim:  disablePimVal,
 		Enabled:     enabledVal,
 		IgmpVersion: igmpVersionVal,
 		state:       attr.ValueStateKnown,
@@ -12027,17 +12173,19 @@ func (t MulticastType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = MulticastValue{}
 
 type MulticastValue struct {
+	DisablePim  basetypes.StringValue `tfsdk:"disable_pim"`
 	Enabled     basetypes.BoolValue   `tfsdk:"enabled"`
 	IgmpVersion basetypes.StringValue `tfsdk:"igmp_version"`
 	state       attr.ValueState
 }
 
 func (v MulticastValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 2)
+	attrTypes := make(map[string]tftypes.Type, 3)
 
 	var val tftypes.Value
 	var err error
 
+	attrTypes["disable_pim"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["igmp_version"] = basetypes.StringType{}.TerraformType(ctx)
 
@@ -12045,7 +12193,15 @@ func (v MulticastValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 2)
+		vals := make(map[string]tftypes.Value, 3)
+
+		val, err = v.DisablePim.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["disable_pim"] = val
 
 		val, err = v.Enabled.ToTerraformValue(ctx)
 
@@ -12093,6 +12249,7 @@ func (v MulticastValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	var diags diag.Diagnostics
 
 	attributeTypes := map[string]attr.Type{
+		"disable_pim":  basetypes.StringType{},
 		"enabled":      basetypes.BoolType{},
 		"igmp_version": basetypes.StringType{},
 	}
@@ -12108,6 +12265,7 @@ func (v MulticastValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
+			"disable_pim":  v.DisablePim,
 			"enabled":      v.Enabled,
 			"igmp_version": v.IgmpVersion,
 		})
@@ -12128,6 +12286,10 @@ func (v MulticastValue) Equal(o attr.Value) bool {
 
 	if v.state != attr.ValueStateKnown {
 		return true
+	}
+
+	if !v.DisablePim.Equal(other.DisablePim) {
+		return false
 	}
 
 	if !v.Enabled.Equal(other.Enabled) {
@@ -12151,6 +12313,7 @@ func (v MulticastValue) Type(ctx context.Context) attr.Type {
 
 func (v MulticastValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
+		"disable_pim":  basetypes.StringType{},
 		"enabled":      basetypes.BoolType{},
 		"igmp_version": basetypes.StringType{},
 	}
@@ -14626,6 +14789,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`inter_switch_link expected to be basetypes.BoolValue, was: %T`, interSwitchLinkAttribute))
 	}
 
+	keepSessionForIdleClientAttribute, ok := attributes["keep_session_for_idle_client"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`keep_session_for_idle_client is missing from object`)
+
+		return nil, diags
+	}
+
+	keepSessionForIdleClientVal, ok := keepSessionForIdleClientAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`keep_session_for_idle_client expected to be basetypes.BoolValue, was: %T`, keepSessionForIdleClientAttribute))
+	}
+
 	macAuthOnlyAttribute, ok := attributes["mac_auth_only"]
 
 	if !ok {
@@ -14696,6 +14877,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`mac_limit expected to be basetypes.StringValue, was: %T`, macLimitAttribute))
+	}
+
+	mcastRouterLinkAttribute, ok := attributes["mcast_router_link"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mcast_router_link is missing from object`)
+
+		return nil, diags
+	}
+
+	mcastRouterLinkVal, ok := mcastRouterLinkAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mcast_router_link expected to be basetypes.BoolValue, was: %T`, mcastRouterLinkAttribute))
 	}
 
 	modeAttribute, ok := attributes["mode"]
@@ -15188,10 +15387,12 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
+		KeepSessionForIdleClient:                 keepSessionForIdleClientVal,
 		MacAuthOnly:                              macAuthOnlyVal,
 		MacAuthPreferred:                         macAuthPreferredVal,
 		MacAuthProtocol:                          macAuthProtocolVal,
 		MacLimit:                                 macLimitVal,
+		McastRouterLink:                          mcastRouterLinkVal,
 		Mode:                                     modeVal,
 		Mtu:                                      mtuVal,
 		Networks:                                 networksVal,
@@ -15591,6 +15792,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 			fmt.Sprintf(`inter_switch_link expected to be basetypes.BoolValue, was: %T`, interSwitchLinkAttribute))
 	}
 
+	keepSessionForIdleClientAttribute, ok := attributes["keep_session_for_idle_client"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`keep_session_for_idle_client is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	keepSessionForIdleClientVal, ok := keepSessionForIdleClientAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`keep_session_for_idle_client expected to be basetypes.BoolValue, was: %T`, keepSessionForIdleClientAttribute))
+	}
+
 	macAuthOnlyAttribute, ok := attributes["mac_auth_only"]
 
 	if !ok {
@@ -15661,6 +15880,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`mac_limit expected to be basetypes.StringValue, was: %T`, macLimitAttribute))
+	}
+
+	mcastRouterLinkAttribute, ok := attributes["mcast_router_link"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`mcast_router_link is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	mcastRouterLinkVal, ok := mcastRouterLinkAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`mcast_router_link expected to be basetypes.BoolValue, was: %T`, mcastRouterLinkAttribute))
 	}
 
 	modeAttribute, ok := attributes["mode"]
@@ -16153,10 +16390,12 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
+		KeepSessionForIdleClient:                 keepSessionForIdleClientVal,
 		MacAuthOnly:                              macAuthOnlyVal,
 		MacAuthPreferred:                         macAuthPreferredVal,
 		MacAuthProtocol:                          macAuthProtocolVal,
 		MacLimit:                                 macLimitVal,
+		McastRouterLink:                          mcastRouterLinkVal,
 		Mode:                                     modeVal,
 		Mtu:                                      mtuVal,
 		Networks:                                 networksVal,
@@ -16272,10 +16511,12 @@ type PortUsagesValue struct {
 	GuestNetwork                             basetypes.StringValue `tfsdk:"guest_network"`
 	InterIsolationNetworkLink                basetypes.BoolValue   `tfsdk:"inter_isolation_network_link"`
 	InterSwitchLink                          basetypes.BoolValue   `tfsdk:"inter_switch_link"`
+	KeepSessionForIdleClient                 basetypes.BoolValue   `tfsdk:"keep_session_for_idle_client"`
 	MacAuthOnly                              basetypes.BoolValue   `tfsdk:"mac_auth_only"`
 	MacAuthPreferred                         basetypes.BoolValue   `tfsdk:"mac_auth_preferred"`
 	MacAuthProtocol                          basetypes.StringValue `tfsdk:"mac_auth_protocol"`
 	MacLimit                                 basetypes.StringValue `tfsdk:"mac_limit"`
+	McastRouterLink                          basetypes.BoolValue   `tfsdk:"mcast_router_link"`
 	Mode                                     basetypes.StringValue `tfsdk:"mode"`
 	Mtu                                      basetypes.StringValue `tfsdk:"mtu"`
 	Networks                                 basetypes.ListValue   `tfsdk:"networks"`
@@ -16306,7 +16547,7 @@ type PortUsagesValue struct {
 }
 
 func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 47)
+	attrTypes := make(map[string]tftypes.Type, 49)
 
 	var val tftypes.Value
 	var err error
@@ -16330,10 +16571,12 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	attrTypes["guest_network"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["inter_isolation_network_link"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["inter_switch_link"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["keep_session_for_idle_client"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_only"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_preferred"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mac_auth_protocol"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["mac_limit"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["mcast_router_link"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["mode"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["mtu"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["networks"] = basetypes.ListType{
@@ -16371,7 +16614,7 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 47)
+		vals := make(map[string]tftypes.Value, 49)
 
 		val, err = v.AllNetworks.ToTerraformValue(ctx)
 
@@ -16509,6 +16752,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 		vals["inter_switch_link"] = val
 
+		val, err = v.KeepSessionForIdleClient.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["keep_session_for_idle_client"] = val
+
 		val, err = v.MacAuthOnly.ToTerraformValue(ctx)
 
 		if err != nil {
@@ -16540,6 +16791,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["mac_limit"] = val
+
+		val, err = v.McastRouterLink.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["mcast_router_link"] = val
 
 		val, err = v.Mode.ToTerraformValue(ctx)
 
@@ -16861,10 +17120,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
+			"keep_session_for_idle_client": basetypes.BoolType{},
 			"mac_auth_only":                basetypes.BoolType{},
 			"mac_auth_preferred":           basetypes.BoolType{},
 			"mac_auth_protocol":            basetypes.StringType{},
 			"mac_limit":                    basetypes.StringType{},
+			"mcast_router_link":            basetypes.BoolType{},
 			"mode":                         basetypes.StringType{},
 			"mtu":                          basetypes.StringType{},
 			"networks": basetypes.ListType{
@@ -16933,10 +17194,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
+			"keep_session_for_idle_client": basetypes.BoolType{},
 			"mac_auth_only":                basetypes.BoolType{},
 			"mac_auth_preferred":           basetypes.BoolType{},
 			"mac_auth_protocol":            basetypes.StringType{},
 			"mac_limit":                    basetypes.StringType{},
+			"mcast_router_link":            basetypes.BoolType{},
 			"mode":                         basetypes.StringType{},
 			"mtu":                          basetypes.StringType{},
 			"networks": basetypes.ListType{
@@ -16992,10 +17255,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
+		"keep_session_for_idle_client": basetypes.BoolType{},
 		"mac_auth_only":                basetypes.BoolType{},
 		"mac_auth_preferred":           basetypes.BoolType{},
 		"mac_auth_protocol":            basetypes.StringType{},
 		"mac_limit":                    basetypes.StringType{},
+		"mcast_router_link":            basetypes.BoolType{},
 		"mode":                         basetypes.StringType{},
 		"mtu":                          basetypes.StringType{},
 		"networks": basetypes.ListType{
@@ -17058,10 +17323,12 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"guest_network":                                   v.GuestNetwork,
 			"inter_isolation_network_link":                    v.InterIsolationNetworkLink,
 			"inter_switch_link":                               v.InterSwitchLink,
+			"keep_session_for_idle_client":                    v.KeepSessionForIdleClient,
 			"mac_auth_only":                                   v.MacAuthOnly,
 			"mac_auth_preferred":                              v.MacAuthPreferred,
 			"mac_auth_protocol":                               v.MacAuthProtocol,
 			"mac_limit":                                       v.MacLimit,
+			"mcast_router_link":                               v.McastRouterLink,
 			"mode":                                            v.Mode,
 			"mtu":                                             v.Mtu,
 			"networks":                                        networksVal,
@@ -17176,6 +17443,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.KeepSessionForIdleClient.Equal(other.KeepSessionForIdleClient) {
+		return false
+	}
+
 	if !v.MacAuthOnly.Equal(other.MacAuthOnly) {
 		return false
 	}
@@ -17189,6 +17460,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.MacLimit.Equal(other.MacLimit) {
+		return false
+	}
+
+	if !v.McastRouterLink.Equal(other.McastRouterLink) {
 		return false
 	}
 
@@ -17328,10 +17603,12 @@ func (v PortUsagesValue) AttributeTypes(ctx context.Context) map[string]attr.Typ
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
+		"keep_session_for_idle_client": basetypes.BoolType{},
 		"mac_auth_only":                basetypes.BoolType{},
 		"mac_auth_preferred":           basetypes.BoolType{},
 		"mac_auth_protocol":            basetypes.StringType{},
 		"mac_limit":                    basetypes.StringType{},
+		"mcast_router_link":            basetypes.BoolType{},
 		"mode":                         basetypes.StringType{},
 		"mtu":                          basetypes.StringType{},
 		"networks": basetypes.ListType{
@@ -18819,6 +19096,24 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	noResolveRadiusHostnameAttribute, ok := attributes["no_resolve_radius_hostname"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`no_resolve_radius_hostname is missing from object`)
+
+		return nil, diags
+	}
+
+	noResolveRadiusHostnameVal, ok := noResolveRadiusHostnameAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`no_resolve_radius_hostname expected to be basetypes.BoolValue, was: %T`, noResolveRadiusHostnameAttribute))
+	}
+
 	sourceIpAttribute, ok := attributes["source_ip"]
 
 	if !ok {
@@ -18842,19 +19137,20 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 	}
 
 	return RadiusConfigValue{
-		AcctImmediateUpdate: acctImmediateUpdateVal,
-		AcctInterimInterval: acctInterimIntervalVal,
-		AcctServers:         acctServersVal,
-		AuthServerSelection: authServerSelectionVal,
-		AuthServers:         authServersVal,
-		AuthServersRetries:  authServersRetriesVal,
-		AuthServersTimeout:  authServersTimeoutVal,
-		CoaEnabled:          coaEnabledVal,
-		CoaPort:             coaPortVal,
-		FastDot1xTimers:     fastDot1xTimersVal,
-		Network:             networkVal,
-		SourceIp:            sourceIpVal,
-		state:               attr.ValueStateKnown,
+		AcctImmediateUpdate:     acctImmediateUpdateVal,
+		AcctInterimInterval:     acctInterimIntervalVal,
+		AcctServers:             acctServersVal,
+		AuthServerSelection:     authServerSelectionVal,
+		AuthServers:             authServersVal,
+		AuthServersRetries:      authServersRetriesVal,
+		AuthServersTimeout:      authServersTimeoutVal,
+		CoaEnabled:              coaEnabledVal,
+		CoaPort:                 coaPortVal,
+		FastDot1xTimers:         fastDot1xTimersVal,
+		Network:                 networkVal,
+		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
+		SourceIp:                sourceIpVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -19119,6 +19415,24 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 			fmt.Sprintf(`network expected to be basetypes.StringValue, was: %T`, networkAttribute))
 	}
 
+	noResolveRadiusHostnameAttribute, ok := attributes["no_resolve_radius_hostname"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`no_resolve_radius_hostname is missing from object`)
+
+		return NewRadiusConfigValueUnknown(), diags
+	}
+
+	noResolveRadiusHostnameVal, ok := noResolveRadiusHostnameAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`no_resolve_radius_hostname expected to be basetypes.BoolValue, was: %T`, noResolveRadiusHostnameAttribute))
+	}
+
 	sourceIpAttribute, ok := attributes["source_ip"]
 
 	if !ok {
@@ -19142,19 +19456,20 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 	}
 
 	return RadiusConfigValue{
-		AcctImmediateUpdate: acctImmediateUpdateVal,
-		AcctInterimInterval: acctInterimIntervalVal,
-		AcctServers:         acctServersVal,
-		AuthServerSelection: authServerSelectionVal,
-		AuthServers:         authServersVal,
-		AuthServersRetries:  authServersRetriesVal,
-		AuthServersTimeout:  authServersTimeoutVal,
-		CoaEnabled:          coaEnabledVal,
-		CoaPort:             coaPortVal,
-		FastDot1xTimers:     fastDot1xTimersVal,
-		Network:             networkVal,
-		SourceIp:            sourceIpVal,
-		state:               attr.ValueStateKnown,
+		AcctImmediateUpdate:     acctImmediateUpdateVal,
+		AcctInterimInterval:     acctInterimIntervalVal,
+		AcctServers:             acctServersVal,
+		AuthServerSelection:     authServerSelectionVal,
+		AuthServers:             authServersVal,
+		AuthServersRetries:      authServersRetriesVal,
+		AuthServersTimeout:      authServersTimeoutVal,
+		CoaEnabled:              coaEnabledVal,
+		CoaPort:                 coaPortVal,
+		FastDot1xTimers:         fastDot1xTimersVal,
+		Network:                 networkVal,
+		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
+		SourceIp:                sourceIpVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -19226,23 +19541,24 @@ func (t RadiusConfigType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = RadiusConfigValue{}
 
 type RadiusConfigValue struct {
-	AcctImmediateUpdate basetypes.BoolValue   `tfsdk:"acct_immediate_update"`
-	AcctInterimInterval basetypes.Int64Value  `tfsdk:"acct_interim_interval"`
-	AcctServers         basetypes.ListValue   `tfsdk:"acct_servers"`
-	AuthServerSelection basetypes.StringValue `tfsdk:"auth_server_selection"`
-	AuthServers         basetypes.ListValue   `tfsdk:"auth_servers"`
-	AuthServersRetries  basetypes.Int64Value  `tfsdk:"auth_servers_retries"`
-	AuthServersTimeout  basetypes.Int64Value  `tfsdk:"auth_servers_timeout"`
-	CoaEnabled          basetypes.BoolValue   `tfsdk:"coa_enabled"`
-	CoaPort             basetypes.StringValue `tfsdk:"coa_port"`
-	FastDot1xTimers     basetypes.BoolValue   `tfsdk:"fast_dot1x_timers"`
-	Network             basetypes.StringValue `tfsdk:"network"`
-	SourceIp            basetypes.StringValue `tfsdk:"source_ip"`
-	state               attr.ValueState
+	AcctImmediateUpdate     basetypes.BoolValue   `tfsdk:"acct_immediate_update"`
+	AcctInterimInterval     basetypes.Int64Value  `tfsdk:"acct_interim_interval"`
+	AcctServers             basetypes.ListValue   `tfsdk:"acct_servers"`
+	AuthServerSelection     basetypes.StringValue `tfsdk:"auth_server_selection"`
+	AuthServers             basetypes.ListValue   `tfsdk:"auth_servers"`
+	AuthServersRetries      basetypes.Int64Value  `tfsdk:"auth_servers_retries"`
+	AuthServersTimeout      basetypes.Int64Value  `tfsdk:"auth_servers_timeout"`
+	CoaEnabled              basetypes.BoolValue   `tfsdk:"coa_enabled"`
+	CoaPort                 basetypes.StringValue `tfsdk:"coa_port"`
+	FastDot1xTimers         basetypes.BoolValue   `tfsdk:"fast_dot1x_timers"`
+	Network                 basetypes.StringValue `tfsdk:"network"`
+	NoResolveRadiusHostname basetypes.BoolValue   `tfsdk:"no_resolve_radius_hostname"`
+	SourceIp                basetypes.StringValue `tfsdk:"source_ip"`
+	state                   attr.ValueState
 }
 
 func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 12)
+	attrTypes := make(map[string]tftypes.Type, 13)
 
 	var val tftypes.Value
 	var err error
@@ -19262,13 +19578,14 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 	attrTypes["coa_port"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["fast_dot1x_timers"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["no_resolve_radius_hostname"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["source_ip"] = basetypes.StringType{}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 12)
+		vals := make(map[string]tftypes.Value, 13)
 
 		val, err = v.AcctImmediateUpdate.ToTerraformValue(ctx)
 
@@ -19357,6 +19674,14 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 		}
 
 		vals["network"] = val
+
+		val, err = v.NoResolveRadiusHostname.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["no_resolve_radius_hostname"] = val
 
 		val, err = v.SourceIp.ToTerraformValue(ctx)
 
@@ -19463,13 +19788,14 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 		"auth_servers": basetypes.ListType{
 			ElemType: AuthServersValue{}.Type(ctx),
 		},
-		"auth_servers_retries": basetypes.Int64Type{},
-		"auth_servers_timeout": basetypes.Int64Type{},
-		"coa_enabled":          basetypes.BoolType{},
-		"coa_port":             basetypes.StringType{},
-		"fast_dot1x_timers":    basetypes.BoolType{},
-		"network":              basetypes.StringType{},
-		"source_ip":            basetypes.StringType{},
+		"auth_servers_retries":       basetypes.Int64Type{},
+		"auth_servers_timeout":       basetypes.Int64Type{},
+		"coa_enabled":                basetypes.BoolType{},
+		"coa_port":                   basetypes.StringType{},
+		"fast_dot1x_timers":          basetypes.BoolType{},
+		"network":                    basetypes.StringType{},
+		"no_resolve_radius_hostname": basetypes.BoolType{},
+		"source_ip":                  basetypes.StringType{},
 	}
 
 	if v.IsNull() {
@@ -19483,18 +19809,19 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"acct_immediate_update": v.AcctImmediateUpdate,
-			"acct_interim_interval": v.AcctInterimInterval,
-			"acct_servers":          acctServers,
-			"auth_server_selection": v.AuthServerSelection,
-			"auth_servers":          authServers,
-			"auth_servers_retries":  v.AuthServersRetries,
-			"auth_servers_timeout":  v.AuthServersTimeout,
-			"coa_enabled":           v.CoaEnabled,
-			"coa_port":              v.CoaPort,
-			"fast_dot1x_timers":     v.FastDot1xTimers,
-			"network":               v.Network,
-			"source_ip":             v.SourceIp,
+			"acct_immediate_update":      v.AcctImmediateUpdate,
+			"acct_interim_interval":      v.AcctInterimInterval,
+			"acct_servers":               acctServers,
+			"auth_server_selection":      v.AuthServerSelection,
+			"auth_servers":               authServers,
+			"auth_servers_retries":       v.AuthServersRetries,
+			"auth_servers_timeout":       v.AuthServersTimeout,
+			"coa_enabled":                v.CoaEnabled,
+			"coa_port":                   v.CoaPort,
+			"fast_dot1x_timers":          v.FastDot1xTimers,
+			"network":                    v.Network,
+			"no_resolve_radius_hostname": v.NoResolveRadiusHostname,
+			"source_ip":                  v.SourceIp,
 		})
 
 	return objVal, diags
@@ -19559,6 +19886,10 @@ func (v RadiusConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.NoResolveRadiusHostname.Equal(other.NoResolveRadiusHostname) {
+		return false
+	}
+
 	if !v.SourceIp.Equal(other.SourceIp) {
 		return false
 	}
@@ -19585,13 +19916,14 @@ func (v RadiusConfigValue) AttributeTypes(ctx context.Context) map[string]attr.T
 		"auth_servers": basetypes.ListType{
 			ElemType: AuthServersValue{}.Type(ctx),
 		},
-		"auth_servers_retries": basetypes.Int64Type{},
-		"auth_servers_timeout": basetypes.Int64Type{},
-		"coa_enabled":          basetypes.BoolType{},
-		"coa_port":             basetypes.StringType{},
-		"fast_dot1x_timers":    basetypes.BoolType{},
-		"network":              basetypes.StringType{},
-		"source_ip":            basetypes.StringType{},
+		"auth_servers_retries":       basetypes.Int64Type{},
+		"auth_servers_timeout":       basetypes.Int64Type{},
+		"coa_enabled":                basetypes.BoolType{},
+		"coa_port":                   basetypes.StringType{},
+		"fast_dot1x_timers":          basetypes.BoolType{},
+		"network":                    basetypes.StringType{},
+		"no_resolve_radius_hostname": basetypes.BoolType{},
+		"source_ip":                  basetypes.StringType{},
 	}
 }
 
@@ -26246,6 +26578,24 @@ func (t MatchingType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 			fmt.Sprintf(`protocol expected to be basetypes.ListValue, was: %T`, protocolAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return nil, diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.ListValue, was: %T`, tagAttribute))
+	}
+
 	if diags.HasError() {
 		return nil, diags
 	}
@@ -26255,6 +26605,7 @@ func (t MatchingType) ValueFromObject(ctx context.Context, in basetypes.ObjectVa
 		Community: communityVal,
 		Prefix:    prefixVal,
 		Protocol:  protocolVal,
+		Tag:       tagVal,
 		state:     attr.ValueStateKnown,
 	}, diags
 }
@@ -26394,6 +26745,24 @@ func NewMatchingValue(attributeTypes map[string]attr.Type, attributes map[string
 			fmt.Sprintf(`protocol expected to be basetypes.ListValue, was: %T`, protocolAttribute))
 	}
 
+	tagAttribute, ok := attributes["tag"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`tag is missing from object`)
+
+		return NewMatchingValueUnknown(), diags
+	}
+
+	tagVal, ok := tagAttribute.(basetypes.ListValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`tag expected to be basetypes.ListValue, was: %T`, tagAttribute))
+	}
+
 	if diags.HasError() {
 		return NewMatchingValueUnknown(), diags
 	}
@@ -26403,6 +26772,7 @@ func NewMatchingValue(attributeTypes map[string]attr.Type, attributes map[string
 		Community: communityVal,
 		Prefix:    prefixVal,
 		Protocol:  protocolVal,
+		Tag:       tagVal,
 		state:     attr.ValueStateKnown,
 	}, diags
 }
@@ -26479,11 +26849,12 @@ type MatchingValue struct {
 	Community basetypes.ListValue `tfsdk:"community"`
 	Prefix    basetypes.ListValue `tfsdk:"prefix"`
 	Protocol  basetypes.ListValue `tfsdk:"protocol"`
+	Tag       basetypes.ListValue `tfsdk:"tag"`
 	state     attr.ValueState
 }
 
 func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 4)
+	attrTypes := make(map[string]tftypes.Type, 5)
 
 	var val tftypes.Value
 	var err error
@@ -26500,12 +26871,15 @@ func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 	attrTypes["protocol"] = basetypes.ListType{
 		ElemType: types.StringType,
 	}.TerraformType(ctx)
+	attrTypes["tag"] = basetypes.ListType{
+		ElemType: types.Int64Type,
+	}.TerraformType(ctx)
 
 	objectType := tftypes.Object{AttributeTypes: attrTypes}
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 4)
+		vals := make(map[string]tftypes.Value, 5)
 
 		val, err = v.AsPath.ToTerraformValue(ctx)
 
@@ -26538,6 +26912,14 @@ func (v MatchingValue) ToTerraformValue(ctx context.Context) (tftypes.Value, err
 		}
 
 		vals["protocol"] = val
+
+		val, err = v.Tag.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["tag"] = val
 
 		if err := tftypes.ValidateValue(objectType, vals); err != nil {
 			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
@@ -26594,6 +26976,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -26622,6 +27007,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			},
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
+			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
 			},
 		}), diags
 	}
@@ -26652,6 +27040,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -26681,6 +27072,41 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"protocol": basetypes.ListType{
 				ElemType: types.StringType,
 			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
+		}), diags
+	}
+
+	var tagVal basetypes.ListValue
+	switch {
+	case v.Tag.IsUnknown():
+		tagVal = types.ListUnknown(types.Int64Type)
+	case v.Tag.IsNull():
+		tagVal = types.ListNull(types.Int64Type)
+	default:
+		var d diag.Diagnostics
+		tagVal, d = types.ListValue(types.Int64Type, v.Tag.Elements())
+		diags.Append(d...)
+	}
+
+	if diags.HasError() {
+		return types.ObjectUnknown(map[string]attr.Type{
+			"as_path": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"community": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"prefix": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"protocol": basetypes.ListType{
+				ElemType: types.StringType,
+			},
+			"tag": basetypes.ListType{
+				ElemType: types.Int64Type,
+			},
 		}), diags
 	}
 
@@ -26696,6 +27122,9 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 		},
 		"protocol": basetypes.ListType{
 			ElemType: types.StringType,
+		},
+		"tag": basetypes.ListType{
+			ElemType: types.Int64Type,
 		},
 	}
 
@@ -26714,6 +27143,7 @@ func (v MatchingValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue
 			"community": communityVal,
 			"prefix":    prefixVal,
 			"protocol":  protocolVal,
+			"tag":       tagVal,
 		})
 
 	return objVal, diags
@@ -26750,6 +27180,10 @@ func (v MatchingValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Tag.Equal(other.Tag) {
+		return false
+	}
+
 	return true
 }
 
@@ -26774,6 +27208,9 @@ func (v MatchingValue) AttributeTypes(ctx context.Context) map[string]attr.Type 
 		},
 		"protocol": basetypes.ListType{
 			ElemType: types.StringType,
+		},
+		"tag": basetypes.ListType{
+			ElemType: types.Int64Type,
 		},
 	}
 }
@@ -37443,6 +37880,24 @@ func (t MatchingRulesType) ValueFromObject(ctx context.Context, in basetypes.Obj
 			fmt.Sprintf(`additional_config_cmds expected to be basetypes.ListValue, was: %T`, additionalConfigCmdsAttribute))
 	}
 
+	aoscxInternalVlanRangeAttribute, ok := attributes["aoscx_internal_vlan_range"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`aoscx_internal_vlan_range is missing from object`)
+
+		return nil, diags
+	}
+
+	aoscxInternalVlanRangeVal, ok := aoscxInternalVlanRangeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`aoscx_internal_vlan_range expected to be basetypes.StringValue, was: %T`, aoscxInternalVlanRangeAttribute))
+	}
+
 	defaultPortUsageAttribute, ok := attributes["default_port_usage"]
 
 	if !ok {
@@ -37646,19 +38101,20 @@ func (t MatchingRulesType) ValueFromObject(ctx context.Context, in basetypes.Obj
 	}
 
 	return MatchingRulesValue{
-		AdditionalConfigCmds: additionalConfigCmdsVal,
-		DefaultPortUsage:     defaultPortUsageVal,
-		IpConfig:             ipConfigVal,
-		MatchModel:           matchModelVal,
-		MatchName:            matchNameVal,
-		MatchNameOffset:      matchNameOffsetVal,
-		MatchRole:            matchRoleVal,
-		Name:                 nameVal,
-		OobIpConfig:          oobIpConfigVal,
-		PortConfig:           portConfigVal,
-		PortMirroring:        portMirroringVal,
-		StpConfig:            stpConfigVal,
-		state:                attr.ValueStateKnown,
+		AdditionalConfigCmds:   additionalConfigCmdsVal,
+		AoscxInternalVlanRange: aoscxInternalVlanRangeVal,
+		DefaultPortUsage:       defaultPortUsageVal,
+		IpConfig:               ipConfigVal,
+		MatchModel:             matchModelVal,
+		MatchName:              matchNameVal,
+		MatchNameOffset:        matchNameOffsetVal,
+		MatchRole:              matchRoleVal,
+		Name:                   nameVal,
+		OobIpConfig:            oobIpConfigVal,
+		PortConfig:             portConfigVal,
+		PortMirroring:          portMirroringVal,
+		StpConfig:              stpConfigVal,
+		state:                  attr.ValueStateKnown,
 	}, diags
 }
 
@@ -37743,6 +38199,24 @@ func NewMatchingRulesValue(attributeTypes map[string]attr.Type, attributes map[s
 			fmt.Sprintf(`additional_config_cmds expected to be basetypes.ListValue, was: %T`, additionalConfigCmdsAttribute))
 	}
 
+	aoscxInternalVlanRangeAttribute, ok := attributes["aoscx_internal_vlan_range"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`aoscx_internal_vlan_range is missing from object`)
+
+		return NewMatchingRulesValueUnknown(), diags
+	}
+
+	aoscxInternalVlanRangeVal, ok := aoscxInternalVlanRangeAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`aoscx_internal_vlan_range expected to be basetypes.StringValue, was: %T`, aoscxInternalVlanRangeAttribute))
+	}
+
 	defaultPortUsageAttribute, ok := attributes["default_port_usage"]
 
 	if !ok {
@@ -37946,19 +38420,20 @@ func NewMatchingRulesValue(attributeTypes map[string]attr.Type, attributes map[s
 	}
 
 	return MatchingRulesValue{
-		AdditionalConfigCmds: additionalConfigCmdsVal,
-		DefaultPortUsage:     defaultPortUsageVal,
-		IpConfig:             ipConfigVal,
-		MatchModel:           matchModelVal,
-		MatchName:            matchNameVal,
-		MatchNameOffset:      matchNameOffsetVal,
-		MatchRole:            matchRoleVal,
-		Name:                 nameVal,
-		OobIpConfig:          oobIpConfigVal,
-		PortConfig:           portConfigVal,
-		PortMirroring:        portMirroringVal,
-		StpConfig:            stpConfigVal,
-		state:                attr.ValueStateKnown,
+		AdditionalConfigCmds:   additionalConfigCmdsVal,
+		AoscxInternalVlanRange: aoscxInternalVlanRangeVal,
+		DefaultPortUsage:       defaultPortUsageVal,
+		IpConfig:               ipConfigVal,
+		MatchModel:             matchModelVal,
+		MatchName:              matchNameVal,
+		MatchNameOffset:        matchNameOffsetVal,
+		MatchRole:              matchRoleVal,
+		Name:                   nameVal,
+		OobIpConfig:            oobIpConfigVal,
+		PortConfig:             portConfigVal,
+		PortMirroring:          portMirroringVal,
+		StpConfig:              stpConfigVal,
+		state:                  attr.ValueStateKnown,
 	}, diags
 }
 
@@ -38030,23 +38505,24 @@ func (t MatchingRulesType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = MatchingRulesValue{}
 
 type MatchingRulesValue struct {
-	AdditionalConfigCmds basetypes.ListValue   `tfsdk:"additional_config_cmds"`
-	DefaultPortUsage     basetypes.StringValue `tfsdk:"default_port_usage"`
-	IpConfig             basetypes.ObjectValue `tfsdk:"ip_config"`
-	MatchModel           basetypes.StringValue `tfsdk:"match_model"`
-	MatchName            basetypes.StringValue `tfsdk:"match_name"`
-	MatchNameOffset      basetypes.Int64Value  `tfsdk:"match_name_offset"`
-	MatchRole            basetypes.StringValue `tfsdk:"match_role"`
-	Name                 basetypes.StringValue `tfsdk:"name"`
-	OobIpConfig          basetypes.ObjectValue `tfsdk:"oob_ip_config"`
-	PortConfig           basetypes.MapValue    `tfsdk:"port_config"`
-	PortMirroring        basetypes.MapValue    `tfsdk:"port_mirroring"`
-	StpConfig            basetypes.ObjectValue `tfsdk:"stp_config"`
-	state                attr.ValueState
+	AdditionalConfigCmds   basetypes.ListValue   `tfsdk:"additional_config_cmds"`
+	AoscxInternalVlanRange basetypes.StringValue `tfsdk:"aoscx_internal_vlan_range"`
+	DefaultPortUsage       basetypes.StringValue `tfsdk:"default_port_usage"`
+	IpConfig               basetypes.ObjectValue `tfsdk:"ip_config"`
+	MatchModel             basetypes.StringValue `tfsdk:"match_model"`
+	MatchName              basetypes.StringValue `tfsdk:"match_name"`
+	MatchNameOffset        basetypes.Int64Value  `tfsdk:"match_name_offset"`
+	MatchRole              basetypes.StringValue `tfsdk:"match_role"`
+	Name                   basetypes.StringValue `tfsdk:"name"`
+	OobIpConfig            basetypes.ObjectValue `tfsdk:"oob_ip_config"`
+	PortConfig             basetypes.MapValue    `tfsdk:"port_config"`
+	PortMirroring          basetypes.MapValue    `tfsdk:"port_mirroring"`
+	StpConfig              basetypes.ObjectValue `tfsdk:"stp_config"`
+	state                  attr.ValueState
 }
 
 func (v MatchingRulesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 12)
+	attrTypes := make(map[string]tftypes.Type, 13)
 
 	var val tftypes.Value
 	var err error
@@ -38054,6 +38530,7 @@ func (v MatchingRulesValue) ToTerraformValue(ctx context.Context) (tftypes.Value
 	attrTypes["additional_config_cmds"] = basetypes.ListType{
 		ElemType: types.StringType,
 	}.TerraformType(ctx)
+	attrTypes["aoscx_internal_vlan_range"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["default_port_usage"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["ip_config"] = basetypes.ObjectType{
 		AttrTypes: IpConfigValue{}.AttributeTypes(ctx),
@@ -38080,7 +38557,7 @@ func (v MatchingRulesValue) ToTerraformValue(ctx context.Context) (tftypes.Value
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 12)
+		vals := make(map[string]tftypes.Value, 13)
 
 		val, err = v.AdditionalConfigCmds.ToTerraformValue(ctx)
 
@@ -38089,6 +38566,14 @@ func (v MatchingRulesValue) ToTerraformValue(ctx context.Context) (tftypes.Value
 		}
 
 		vals["additional_config_cmds"] = val
+
+		val, err = v.AoscxInternalVlanRange.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["aoscx_internal_vlan_range"] = val
 
 		val, err = v.DefaultPortUsage.ToTerraformValue(ctx)
 
@@ -38345,7 +38830,8 @@ func (v MatchingRulesValue) ToObjectValue(ctx context.Context) (basetypes.Object
 			"additional_config_cmds": basetypes.ListType{
 				ElemType: types.StringType,
 			},
-			"default_port_usage": basetypes.StringType{},
+			"aoscx_internal_vlan_range": basetypes.StringType{},
+			"default_port_usage":        basetypes.StringType{},
 			"ip_config": basetypes.ObjectType{
 				AttrTypes: IpConfigValue{}.AttributeTypes(ctx),
 			},
@@ -38373,7 +38859,8 @@ func (v MatchingRulesValue) ToObjectValue(ctx context.Context) (basetypes.Object
 		"additional_config_cmds": basetypes.ListType{
 			ElemType: types.StringType,
 		},
-		"default_port_usage": basetypes.StringType{},
+		"aoscx_internal_vlan_range": basetypes.StringType{},
+		"default_port_usage":        basetypes.StringType{},
 		"ip_config": basetypes.ObjectType{
 			AttrTypes: IpConfigValue{}.AttributeTypes(ctx),
 		},
@@ -38407,18 +38894,19 @@ func (v MatchingRulesValue) ToObjectValue(ctx context.Context) (basetypes.Object
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"additional_config_cmds": additionalConfigCmdsVal,
-			"default_port_usage":     v.DefaultPortUsage,
-			"ip_config":              ipConfig,
-			"match_model":            v.MatchModel,
-			"match_name":             v.MatchName,
-			"match_name_offset":      v.MatchNameOffset,
-			"match_role":             v.MatchRole,
-			"name":                   v.Name,
-			"oob_ip_config":          oobIpConfig,
-			"port_config":            portConfig,
-			"port_mirroring":         portMirroring,
-			"stp_config":             stpConfig,
+			"additional_config_cmds":    additionalConfigCmdsVal,
+			"aoscx_internal_vlan_range": v.AoscxInternalVlanRange,
+			"default_port_usage":        v.DefaultPortUsage,
+			"ip_config":                 ipConfig,
+			"match_model":               v.MatchModel,
+			"match_name":                v.MatchName,
+			"match_name_offset":         v.MatchNameOffset,
+			"match_role":                v.MatchRole,
+			"name":                      v.Name,
+			"oob_ip_config":             oobIpConfig,
+			"port_config":               portConfig,
+			"port_mirroring":            portMirroring,
+			"stp_config":                stpConfig,
 		})
 
 	return objVal, diags
@@ -38440,6 +38928,10 @@ func (v MatchingRulesValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.AdditionalConfigCmds.Equal(other.AdditionalConfigCmds) {
+		return false
+	}
+
+	if !v.AoscxInternalVlanRange.Equal(other.AoscxInternalVlanRange) {
 		return false
 	}
 
@@ -38503,7 +38995,8 @@ func (v MatchingRulesValue) AttributeTypes(ctx context.Context) map[string]attr.
 		"additional_config_cmds": basetypes.ListType{
 			ElemType: types.StringType,
 		},
-		"default_port_usage": basetypes.StringType{},
+		"aoscx_internal_vlan_range": basetypes.StringType{},
+		"default_port_usage":        basetypes.StringType{},
 		"ip_config": basetypes.ObjectType{
 			AttrTypes: IpConfigValue{}.AttributeTypes(ctx),
 		},
@@ -41155,6 +41648,24 @@ func (t SwitchMgmtType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`disable_oob_down_alarm expected to be basetypes.BoolValue, was: %T`, disableOobDownAlarmAttribute))
 	}
 
+	enableHwResourceMonitorAttribute, ok := attributes["enable_hw_resource_monitor"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enable_hw_resource_monitor is missing from object`)
+
+		return nil, diags
+	}
+
+	enableHwResourceMonitorVal, ok := enableHwResourceMonitorAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enable_hw_resource_monitor expected to be basetypes.BoolValue, was: %T`, enableHwResourceMonitorAttribute))
+	}
+
 	fipsEnabledAttribute, ok := attributes["fips_enabled"]
 
 	if !ok {
@@ -41340,23 +41851,24 @@ func (t SwitchMgmtType) ValueFromObject(ctx context.Context, in basetypes.Object
 	}
 
 	return SwitchMgmtValue{
-		ApAffinityThreshold:   apAffinityThresholdVal,
-		CliBanner:             cliBannerVal,
-		CliIdleTimeout:        cliIdleTimeoutVal,
-		ConfigRevertTimer:     configRevertTimerVal,
-		DhcpOptionFqdn:        dhcpOptionFqdnVal,
-		DisableOobDownAlarm:   disableOobDownAlarmVal,
-		FipsEnabled:           fipsEnabledVal,
-		LocalAccounts:         localAccountsVal,
-		MxedgeProxyHost:       mxedgeProxyHostVal,
-		MxedgeProxyPort:       mxedgeProxyPortVal,
-		ProtectRe:             protectReVal,
-		Radius:                radiusVal,
-		RemoveExistingConfigs: removeExistingConfigsVal,
-		RootPassword:          rootPasswordVal,
-		Tacacs:                tacacsVal,
-		UseMxedgeProxy:        useMxedgeProxyVal,
-		state:                 attr.ValueStateKnown,
+		ApAffinityThreshold:     apAffinityThresholdVal,
+		CliBanner:               cliBannerVal,
+		CliIdleTimeout:          cliIdleTimeoutVal,
+		ConfigRevertTimer:       configRevertTimerVal,
+		DhcpOptionFqdn:          dhcpOptionFqdnVal,
+		DisableOobDownAlarm:     disableOobDownAlarmVal,
+		EnableHwResourceMonitor: enableHwResourceMonitorVal,
+		FipsEnabled:             fipsEnabledVal,
+		LocalAccounts:           localAccountsVal,
+		MxedgeProxyHost:         mxedgeProxyHostVal,
+		MxedgeProxyPort:         mxedgeProxyPortVal,
+		ProtectRe:               protectReVal,
+		Radius:                  radiusVal,
+		RemoveExistingConfigs:   removeExistingConfigsVal,
+		RootPassword:            rootPasswordVal,
+		Tacacs:                  tacacsVal,
+		UseMxedgeProxy:          useMxedgeProxyVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -41531,6 +42043,24 @@ func NewSwitchMgmtValue(attributeTypes map[string]attr.Type, attributes map[stri
 			fmt.Sprintf(`disable_oob_down_alarm expected to be basetypes.BoolValue, was: %T`, disableOobDownAlarmAttribute))
 	}
 
+	enableHwResourceMonitorAttribute, ok := attributes["enable_hw_resource_monitor"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enable_hw_resource_monitor is missing from object`)
+
+		return NewSwitchMgmtValueUnknown(), diags
+	}
+
+	enableHwResourceMonitorVal, ok := enableHwResourceMonitorAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enable_hw_resource_monitor expected to be basetypes.BoolValue, was: %T`, enableHwResourceMonitorAttribute))
+	}
+
 	fipsEnabledAttribute, ok := attributes["fips_enabled"]
 
 	if !ok {
@@ -41716,23 +42246,24 @@ func NewSwitchMgmtValue(attributeTypes map[string]attr.Type, attributes map[stri
 	}
 
 	return SwitchMgmtValue{
-		ApAffinityThreshold:   apAffinityThresholdVal,
-		CliBanner:             cliBannerVal,
-		CliIdleTimeout:        cliIdleTimeoutVal,
-		ConfigRevertTimer:     configRevertTimerVal,
-		DhcpOptionFqdn:        dhcpOptionFqdnVal,
-		DisableOobDownAlarm:   disableOobDownAlarmVal,
-		FipsEnabled:           fipsEnabledVal,
-		LocalAccounts:         localAccountsVal,
-		MxedgeProxyHost:       mxedgeProxyHostVal,
-		MxedgeProxyPort:       mxedgeProxyPortVal,
-		ProtectRe:             protectReVal,
-		Radius:                radiusVal,
-		RemoveExistingConfigs: removeExistingConfigsVal,
-		RootPassword:          rootPasswordVal,
-		Tacacs:                tacacsVal,
-		UseMxedgeProxy:        useMxedgeProxyVal,
-		state:                 attr.ValueStateKnown,
+		ApAffinityThreshold:     apAffinityThresholdVal,
+		CliBanner:               cliBannerVal,
+		CliIdleTimeout:          cliIdleTimeoutVal,
+		ConfigRevertTimer:       configRevertTimerVal,
+		DhcpOptionFqdn:          dhcpOptionFqdnVal,
+		DisableOobDownAlarm:     disableOobDownAlarmVal,
+		EnableHwResourceMonitor: enableHwResourceMonitorVal,
+		FipsEnabled:             fipsEnabledVal,
+		LocalAccounts:           localAccountsVal,
+		MxedgeProxyHost:         mxedgeProxyHostVal,
+		MxedgeProxyPort:         mxedgeProxyPortVal,
+		ProtectRe:               protectReVal,
+		Radius:                  radiusVal,
+		RemoveExistingConfigs:   removeExistingConfigsVal,
+		RootPassword:            rootPasswordVal,
+		Tacacs:                  tacacsVal,
+		UseMxedgeProxy:          useMxedgeProxyVal,
+		state:                   attr.ValueStateKnown,
 	}, diags
 }
 
@@ -41804,27 +42335,28 @@ func (t SwitchMgmtType) ValueType(ctx context.Context) attr.Value {
 var _ basetypes.ObjectValuable = SwitchMgmtValue{}
 
 type SwitchMgmtValue struct {
-	ApAffinityThreshold   basetypes.Int64Value  `tfsdk:"ap_affinity_threshold"`
-	CliBanner             basetypes.StringValue `tfsdk:"cli_banner"`
-	CliIdleTimeout        basetypes.Int64Value  `tfsdk:"cli_idle_timeout"`
-	ConfigRevertTimer     basetypes.Int64Value  `tfsdk:"config_revert_timer"`
-	DhcpOptionFqdn        basetypes.BoolValue   `tfsdk:"dhcp_option_fqdn"`
-	DisableOobDownAlarm   basetypes.BoolValue   `tfsdk:"disable_oob_down_alarm"`
-	FipsEnabled           basetypes.BoolValue   `tfsdk:"fips_enabled"`
-	LocalAccounts         basetypes.MapValue    `tfsdk:"local_accounts"`
-	MxedgeProxyHost       basetypes.StringValue `tfsdk:"mxedge_proxy_host"`
-	MxedgeProxyPort       basetypes.StringValue `tfsdk:"mxedge_proxy_port"`
-	ProtectRe             basetypes.ObjectValue `tfsdk:"protect_re"`
-	Radius                basetypes.ObjectValue `tfsdk:"radius"`
-	RemoveExistingConfigs basetypes.BoolValue   `tfsdk:"remove_existing_configs"`
-	RootPassword          basetypes.StringValue `tfsdk:"root_password"`
-	Tacacs                basetypes.ObjectValue `tfsdk:"tacacs"`
-	UseMxedgeProxy        basetypes.BoolValue   `tfsdk:"use_mxedge_proxy"`
-	state                 attr.ValueState
+	ApAffinityThreshold     basetypes.Int64Value  `tfsdk:"ap_affinity_threshold"`
+	CliBanner               basetypes.StringValue `tfsdk:"cli_banner"`
+	CliIdleTimeout          basetypes.Int64Value  `tfsdk:"cli_idle_timeout"`
+	ConfigRevertTimer       basetypes.Int64Value  `tfsdk:"config_revert_timer"`
+	DhcpOptionFqdn          basetypes.BoolValue   `tfsdk:"dhcp_option_fqdn"`
+	DisableOobDownAlarm     basetypes.BoolValue   `tfsdk:"disable_oob_down_alarm"`
+	EnableHwResourceMonitor basetypes.BoolValue   `tfsdk:"enable_hw_resource_monitor"`
+	FipsEnabled             basetypes.BoolValue   `tfsdk:"fips_enabled"`
+	LocalAccounts           basetypes.MapValue    `tfsdk:"local_accounts"`
+	MxedgeProxyHost         basetypes.StringValue `tfsdk:"mxedge_proxy_host"`
+	MxedgeProxyPort         basetypes.StringValue `tfsdk:"mxedge_proxy_port"`
+	ProtectRe               basetypes.ObjectValue `tfsdk:"protect_re"`
+	Radius                  basetypes.ObjectValue `tfsdk:"radius"`
+	RemoveExistingConfigs   basetypes.BoolValue   `tfsdk:"remove_existing_configs"`
+	RootPassword            basetypes.StringValue `tfsdk:"root_password"`
+	Tacacs                  basetypes.ObjectValue `tfsdk:"tacacs"`
+	UseMxedgeProxy          basetypes.BoolValue   `tfsdk:"use_mxedge_proxy"`
+	state                   attr.ValueState
 }
 
 func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 16)
+	attrTypes := make(map[string]tftypes.Type, 17)
 
 	var val tftypes.Value
 	var err error
@@ -41835,6 +42367,7 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	attrTypes["config_revert_timer"] = basetypes.Int64Type{}.TerraformType(ctx)
 	attrTypes["dhcp_option_fqdn"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["disable_oob_down_alarm"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["enable_hw_resource_monitor"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["fips_enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["local_accounts"] = basetypes.MapType{
 		ElemType: LocalAccountsValue{}.Type(ctx),
@@ -41858,7 +42391,7 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 16)
+		vals := make(map[string]tftypes.Value, 17)
 
 		val, err = v.ApAffinityThreshold.ToTerraformValue(ctx)
 
@@ -41907,6 +42440,14 @@ func (v SwitchMgmtValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["disable_oob_down_alarm"] = val
+
+		val, err = v.EnableHwResourceMonitor.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["enable_hw_resource_monitor"] = val
 
 		val, err = v.FipsEnabled.ToTerraformValue(ctx)
 
@@ -42110,13 +42651,14 @@ func (v SwitchMgmtValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 	}
 
 	attributeTypes := map[string]attr.Type{
-		"ap_affinity_threshold":  basetypes.Int64Type{},
-		"cli_banner":             basetypes.StringType{},
-		"cli_idle_timeout":       basetypes.Int64Type{},
-		"config_revert_timer":    basetypes.Int64Type{},
-		"dhcp_option_fqdn":       basetypes.BoolType{},
-		"disable_oob_down_alarm": basetypes.BoolType{},
-		"fips_enabled":           basetypes.BoolType{},
+		"ap_affinity_threshold":      basetypes.Int64Type{},
+		"cli_banner":                 basetypes.StringType{},
+		"cli_idle_timeout":           basetypes.Int64Type{},
+		"config_revert_timer":        basetypes.Int64Type{},
+		"dhcp_option_fqdn":           basetypes.BoolType{},
+		"disable_oob_down_alarm":     basetypes.BoolType{},
+		"enable_hw_resource_monitor": basetypes.BoolType{},
+		"fips_enabled":               basetypes.BoolType{},
 		"local_accounts": basetypes.MapType{
 			ElemType: LocalAccountsValue{}.Type(ctx),
 		},
@@ -42147,22 +42689,23 @@ func (v SwitchMgmtValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 	objVal, diags := types.ObjectValue(
 		attributeTypes,
 		map[string]attr.Value{
-			"ap_affinity_threshold":   v.ApAffinityThreshold,
-			"cli_banner":              v.CliBanner,
-			"cli_idle_timeout":        v.CliIdleTimeout,
-			"config_revert_timer":     v.ConfigRevertTimer,
-			"dhcp_option_fqdn":        v.DhcpOptionFqdn,
-			"disable_oob_down_alarm":  v.DisableOobDownAlarm,
-			"fips_enabled":            v.FipsEnabled,
-			"local_accounts":          localAccounts,
-			"mxedge_proxy_host":       v.MxedgeProxyHost,
-			"mxedge_proxy_port":       v.MxedgeProxyPort,
-			"protect_re":              protectRe,
-			"radius":                  radius,
-			"remove_existing_configs": v.RemoveExistingConfigs,
-			"root_password":           v.RootPassword,
-			"tacacs":                  tacacs,
-			"use_mxedge_proxy":        v.UseMxedgeProxy,
+			"ap_affinity_threshold":      v.ApAffinityThreshold,
+			"cli_banner":                 v.CliBanner,
+			"cli_idle_timeout":           v.CliIdleTimeout,
+			"config_revert_timer":        v.ConfigRevertTimer,
+			"dhcp_option_fqdn":           v.DhcpOptionFqdn,
+			"disable_oob_down_alarm":     v.DisableOobDownAlarm,
+			"enable_hw_resource_monitor": v.EnableHwResourceMonitor,
+			"fips_enabled":               v.FipsEnabled,
+			"local_accounts":             localAccounts,
+			"mxedge_proxy_host":          v.MxedgeProxyHost,
+			"mxedge_proxy_port":          v.MxedgeProxyPort,
+			"protect_re":                 protectRe,
+			"radius":                     radius,
+			"remove_existing_configs":    v.RemoveExistingConfigs,
+			"root_password":              v.RootPassword,
+			"tacacs":                     tacacs,
+			"use_mxedge_proxy":           v.UseMxedgeProxy,
 		})
 
 	return objVal, diags
@@ -42204,6 +42747,10 @@ func (v SwitchMgmtValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.DisableOobDownAlarm.Equal(other.DisableOobDownAlarm) {
+		return false
+	}
+
+	if !v.EnableHwResourceMonitor.Equal(other.EnableHwResourceMonitor) {
 		return false
 	}
 
@@ -42260,13 +42807,14 @@ func (v SwitchMgmtValue) Type(ctx context.Context) attr.Type {
 
 func (v SwitchMgmtValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
-		"ap_affinity_threshold":  basetypes.Int64Type{},
-		"cli_banner":             basetypes.StringType{},
-		"cli_idle_timeout":       basetypes.Int64Type{},
-		"config_revert_timer":    basetypes.Int64Type{},
-		"dhcp_option_fqdn":       basetypes.BoolType{},
-		"disable_oob_down_alarm": basetypes.BoolType{},
-		"fips_enabled":           basetypes.BoolType{},
+		"ap_affinity_threshold":      basetypes.Int64Type{},
+		"cli_banner":                 basetypes.StringType{},
+		"cli_idle_timeout":           basetypes.Int64Type{},
+		"config_revert_timer":        basetypes.Int64Type{},
+		"dhcp_option_fqdn":           basetypes.BoolType{},
+		"disable_oob_down_alarm":     basetypes.BoolType{},
+		"enable_hw_resource_monitor": basetypes.BoolType{},
+		"fips_enabled":               basetypes.BoolType{},
 		"local_accounts": basetypes.MapType{
 			ElemType: LocalAccountsValue{}.Type(ctx),
 		},

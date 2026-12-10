@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/Juniper/terraform-provider-mist/internal/validators"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -48,6 +49,39 @@ func OrgApitokenResourceSchema(ctx context.Context) schema.Schema {
 				Required:            true,
 				Description:         "Display name of the organization API token",
 				MarkdownDescription: "Display name of the organization API token",
+			},
+			"oauth_client_id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Composite OAuth2 `client_id` (`<org_id>.<token_id>`) to use when the token is used as an OAuth2 client. Only present when `oauth_enabled`==`true`",
+				MarkdownDescription: "Composite OAuth2 `client_id` (`<org_id>.<token_id>`) to use when the token is used as an OAuth2 client. Only present when `oauth_enabled`==`true`",
+			},
+			"oauth_enabled": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Whether this token can be used as an OAuth2 client. When enabled, the response includes an `oauth_client_id` to use as the OAuth2 `client_id`, and the token `key` is the `client_secret`",
+				MarkdownDescription: "Whether this token can be used as an OAuth2 client. When enabled, the response includes an `oauth_client_id` to use as the OAuth2 `client_id`, and the token `key` is the `client_secret`",
+			},
+			"oauth_pkce_required": schema.BoolAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Require PKCE (`code_challenge` with `S256`) on the authorize request for all redirect URIs. PKCE is always enforced for loopback (`http://127.0.0.1[:port]`) redirects regardless of this flag; set this to also mandate it for the pre-registered `https` redirect URIs",
+				MarkdownDescription: "Require PKCE (`code_challenge` with `S256`) on the authorize request for all redirect URIs. PKCE is always enforced for loopback (`http://127.0.0.1[:port]`) redirects regardless of this flag; set this to also mandate it for the pre-registered `https` redirect URIs",
+			},
+			"oauth_redirect_uris": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Optional:            true,
+				Computed:            true,
+				Description:         "Pre-registered OAuth2 redirect URIs. Each must be an absolute `https` URL and is matched exactly at `/orgs/oauth/authorize`. The loopback URL `http://127.0.0.1[:port]` is always allowed for native/CLI clients and need not be listed",
+				MarkdownDescription: "Pre-registered OAuth2 redirect URIs. Each must be an absolute `https` URL and is matched exactly at `/orgs/oauth/authorize`. The loopback URL `http://127.0.0.1[:port]` is always allowed for native/CLI clients and need not be listed",
+			},
+			"oauth_ttl": schema.Int64Attribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Access token TTL in seconds when the token is used as an OAuth2 client",
+				MarkdownDescription: "Access token TTL in seconds when the token is used as an OAuth2 client",
+				Validators: []validator.Int64{
+					int64validator.AtMost(86400),
+				},
 			},
 			"org_id": schema.StringAttribute{
 				Required:            true,
@@ -139,13 +173,18 @@ func OrgApitokenResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type OrgApitokenModel struct {
-	CreatedBy  types.String `tfsdk:"created_by"`
-	Id         types.String `tfsdk:"id"`
-	Key        types.String `tfsdk:"key"`
-	Name       types.String `tfsdk:"name"`
-	OrgId      types.String `tfsdk:"org_id"`
-	Privileges types.List   `tfsdk:"privileges"`
-	SrcIps     types.List   `tfsdk:"src_ips"`
+	CreatedBy         types.String `tfsdk:"created_by"`
+	Id                types.String `tfsdk:"id"`
+	Key               types.String `tfsdk:"key"`
+	Name              types.String `tfsdk:"name"`
+	OauthClientId     types.String `tfsdk:"oauth_client_id"`
+	OauthEnabled      types.Bool   `tfsdk:"oauth_enabled"`
+	OauthPkceRequired types.Bool   `tfsdk:"oauth_pkce_required"`
+	OauthRedirectUris types.List   `tfsdk:"oauth_redirect_uris"`
+	OauthTtl          types.Int64  `tfsdk:"oauth_ttl"`
+	OrgId             types.String `tfsdk:"org_id"`
+	Privileges        types.List   `tfsdk:"privileges"`
+	SrcIps            types.List   `tfsdk:"src_ips"`
 }
 
 var _ basetypes.ObjectTypable = PrivilegesType{}

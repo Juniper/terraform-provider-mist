@@ -8,12 +8,30 @@ import (
 	"github.com/tmunzer/mistapi-go/mistapi/models"
 )
 
-func vrfConfigTerraformToSdk(d VrfConfigValue) *models.VrfConfig {
-	data := models.VrfConfig{}
+func vrfConfigTerraformToSdk(d VrfConfigValue) *models.SwitchVrfConfig {
+	data := models.SwitchVrfConfig{}
 	if d.Enabled.ValueBoolPointer() != nil {
 		data.Enabled = models.ToPointer(d.Enabled.ValueBool())
 	}
+	if !d.Vrfs.IsNull() && !d.Vrfs.IsUnknown() {
+		data.Vrfs = vrfConfigVrfsTerraformToSdk(d.Vrfs)
+	}
 	return &data
+}
+
+func vrfConfigVrfsTerraformToSdk(d basetypes.MapValue) map[string]models.SwitchVrfConfigVrf {
+	data := make(map[string]models.SwitchVrfConfigVrf)
+	for itemName, itemValue := range d.Elements() {
+		var itemInterface interface{} = itemValue
+		itemObj := itemInterface.(VrfsValue)
+
+		dataItem := models.SwitchVrfConfigVrf{}
+		if !itemObj.LoopbackIp.IsNull() && !itemObj.LoopbackIp.IsUnknown() {
+			dataItem.LoopbackIp = itemObj.LoopbackIp.ValueStringPointer()
+		}
+		data[itemName] = dataItem
+	}
+	return data
 }
 
 func vrfInstanceExtraRouteTerraformToSdk(d basetypes.MapValue) map[string]models.VrfExtraRoute {
@@ -31,13 +49,13 @@ func vrfInstanceExtraRouteTerraformToSdk(d basetypes.MapValue) map[string]models
 	return data
 }
 
-func vrfInstanceExtraRoute6TerraformToSdk(d basetypes.MapValue) map[string]models.VrfExtraRoute {
-	data := make(map[string]models.VrfExtraRoute)
+func vrfInstanceExtraRoute6TerraformToSdk(d basetypes.MapValue) map[string]models.VrfExtraRoute6 {
+	data := make(map[string]models.VrfExtraRoute6)
 	for itemName, itemValue := range d.Elements() {
 		var itemInterface interface{} = itemValue
 		itemObj := itemInterface.(VrfExtraRoutes6Value)
 
-		var dataItem models.VrfExtraRoute
+		var dataItem models.VrfExtraRoute6
 		if itemObj.Via.ValueStringPointer() != nil {
 			dataItem.Via = models.ToPointer(itemObj.Via.ValueString())
 		}
@@ -66,7 +84,7 @@ func vrfInstancesTerraformToSdk(d basetypes.MapValue) map[string]models.SwitchVr
 			dataItem.ExtraRoutes = vrfInstanceExtraRouteTerraformToSdk(itemObj.VrfExtraRoutes)
 		}
 		if !itemObj.VrfExtraRoutes6.IsNull() && !itemObj.VrfExtraRoutes6.IsUnknown() {
-			dataItem.ExtraRoutes = vrfInstanceExtraRoute6TerraformToSdk(itemObj.VrfExtraRoutes6)
+			dataItem.ExtraRoutes6 = vrfInstanceExtraRoute6TerraformToSdk(itemObj.VrfExtraRoutes6)
 		}
 		if !itemObj.MulticastConfig.IsNull() && !itemObj.MulticastConfig.IsUnknown() {
 			attrs := itemObj.MulticastConfig.Attributes()

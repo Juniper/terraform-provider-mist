@@ -114,6 +114,7 @@ func portConfigIpConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnosti
 	var gateway6 basetypes.StringValue
 	var ip basetypes.StringValue
 	var ip6 basetypes.StringValue
+	var mnhaVip basetypes.StringValue
 	var netmask basetypes.StringValue
 	var netmask6 basetypes.StringValue
 	var network basetypes.StringValue
@@ -140,6 +141,9 @@ func portConfigIpConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnosti
 	}
 	if g != nil && g.Ip6 != nil {
 		ip6 = types.StringValue(*g.Ip6)
+	}
+	if g != nil && g.MnhaVip != nil {
+		mnhaVip = types.StringValue(*g.MnhaVip)
 	}
 	if g != nil && g.Netmask != nil {
 		netmask = types.StringValue(*g.Netmask)
@@ -173,6 +177,7 @@ func portConfigIpConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnosti
 		"gateway6":       gateway6,
 		"ip":             ip,
 		"ip6":            ip6,
+		"mnha_vip":       mnhaVip,
 		"netmask":        netmask,
 		"netmask6":       netmask6,
 		"network":        network,

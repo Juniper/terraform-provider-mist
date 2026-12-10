@@ -19,6 +19,7 @@ func routingPolicyTermMatchingSdkToTerraform(ctx context.Context, diags *diag.Di
 	var community = types.ListNull(types.StringType)
 	var prefix = types.ListNull(types.StringType)
 	var protocol = types.ListNull(types.StringType)
+	var tag = types.ListNull(types.Int64Type)
 
 	if len(d.AsPath) > 0 {
 		var items []attr.Value
@@ -40,12 +41,16 @@ func routingPolicyTermMatchingSdkToTerraform(ctx context.Context, diags *diag.Di
 		}
 		protocol, _ = types.ListValue(basetypes.StringType{}, items)
 	}
+	if len(d.Tag) > 0 {
+		tag = mistutils.ListOfIntSdkToTerraform(d.Tag)
+	}
 
 	dataMapValue := map[string]attr.Value{
 		"as_path":   asPath,
 		"community": community,
 		"prefix":    prefix,
 		"protocol":  protocol,
+		"tag":       tag,
 	}
 	data, e := basetypes.NewObjectValue(MatchingValue{}.AttributeTypes(ctx), dataMapValue)
 	diags.Append(e...)

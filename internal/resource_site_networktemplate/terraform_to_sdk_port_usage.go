@@ -128,6 +128,9 @@ func portUsageTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d bas
 		if puAttrValue.InterSwitchLink.ValueBoolPointer() != nil {
 			newPu.InterSwitchLink = models.ToPointer(puAttrValue.InterSwitchLink.ValueBool())
 		}
+		if puAttrValue.KeepSessionForIdleClient.ValueBoolPointer() != nil {
+			newPu.KeepSessionForIdleClient = models.ToPointer(puAttrValue.KeepSessionForIdleClient.ValueBool())
+		}
 		if puAttrValue.MacAuthOnly.ValueBoolPointer() != nil {
 			newPu.MacAuthOnly = models.ToPointer(puAttrValue.MacAuthOnly.ValueBool())
 		}
@@ -139,6 +142,9 @@ func portUsageTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d bas
 		}
 		if puAttrValue.MacLimit.ValueStringPointer() != nil {
 			newPu.MacLimit = models.ToPointer(models.SwitchPortUsageMacLimitContainer.FromString(puAttrValue.MacLimit.ValueString()))
+		}
+		if puAttrValue.McastRouterLink.ValueBoolPointer() != nil {
+			newPu.McastRouterLink = models.ToPointer(puAttrValue.McastRouterLink.ValueBool())
 		}
 		if puAttrValue.Mode.ValueStringPointer() != nil {
 			newPu.Mode = models.ToPointer(models.SwitchPortUsageModeEnum(puAttrValue.Mode.ValueString()))
@@ -171,7 +177,7 @@ func portUsageTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d bas
 			newPu.PortNetwork = models.ToPointer(puAttrValue.PortNetwork.ValueString())
 		}
 		if puAttrValue.ReauthInterval.ValueStringPointer() != nil {
-			newPu.ReauthInterval = models.ToPointer(models.SwitchPortUsageReauthIntervalContainer.FromString(puAttrValue.ReauthInterval.ValueString()))
+			newPu.ReauthInterval = models.ToPointer(mistutils.SwitchPortUsageReauthIntervalFromString(puAttrValue.ReauthInterval.ValueString()))
 		}
 		if !puAttrValue.Rules.IsNull() && !puAttrValue.Rules.IsUnknown() {
 			newPu.Rules = portUsageRulesTerraformToSdk(puAttrValue.Rules)

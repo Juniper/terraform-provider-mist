@@ -211,7 +211,7 @@ Required:
 Optional:
 
 - `export_policy` (String) Export policy must match one of the policy names defined in the `routing_policies` property.
-- `hold_time` (Number) BGP hold time for this neighbor.
+- `hold_time` (Number) BGP hold time for this neighbor. enum: `0`.
 - `import_policy` (String) Import policy must match one of the policy names defined in the `routing_policies` property.
 - `multihop_ttl` (Number) Time-to-live value for multihop BGP sessions to this neighbor
 
@@ -243,6 +243,7 @@ Optional:
 - `next_qualified` (Attributes Map) Qualified next-hop settings keyed by IPv4 next-hop address (see [below for nested schema](#nestedatt--extra_routes--next_qualified))
 - `no_resolve` (Boolean) Whether to prevent recursive next-hop resolution for the IPv4 static route
 - `preference` (Number) Route preference for the IPv4 static route
+- `tag` (Number) Optional route tag usable by routing policy. AOS-CX supports `1-4294967295`
 
 <a id="nestedatt--extra_routes--next_qualified"></a>
 ### Nested Schema for `extra_routes.next_qualified`
@@ -324,6 +325,7 @@ Optional:
 
 Optional:
 
+- `disable_pim` (String)
 - `enabled` (Boolean) Whether to enable IGMP snooping on this VLAN
 - `igmp_version` (String) IGMP version. '2' (default, ASM/IGMPv2) / '3' (SSM/IGMPv3)
 
@@ -346,8 +348,8 @@ Optional:
 
 Optional:
 
-- `auth_keys` (Map of String, Sensitive) Required if `auth_type`==`md5`. Property key is the key number
-- `auth_password` (String, Sensitive) Required if `auth_type`==`password`, the password, max length is 8
+- `auth_keys` (Map of String) Required if `auth_type`==`md5`. Property key is the key number
+- `auth_password` (String) Required if `auth_type`==`password`, the password, max length is 8
 - `auth_type` (String) Authentication method used by this OSPF network. enum: `md5`, `none`, `password`.
 - `bfd_minimum_interval` (Number) Minimum BFD interval for this OSPF network, in milliseconds
 - `dead_interval` (Number) OSPF dead interval for this network, in seconds
@@ -396,10 +398,12 @@ Optional:
 - `guest_network` (String) Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Which network to put the device into if the device cannot do dot1x. default is null (i.e. not allowed)
 - `inter_isolation_network_link` (Boolean) Only if `mode`!=`dynamic`. `inter_isolation_network_link` is used together with `isolation` under networks, signaling that this port connects to isolated networks
 - `inter_switch_link` (Boolean) Only if `mode`!=`dynamic`. `inter_switch_link` is used together with `isolation` under networks. NOTE: `inter_switch_link` works only between Juniper devices. This has to be applied to both ports connected together
+- `keep_session_for_idle_client` (Boolean) When `port_auth`==`dot1x`, enabling no-mac-table-binding keeps the authentication session active even after the client MAC ages out of the Ethernet switching table. Default is false
 - `mac_auth_only` (Boolean) Only if `mode`!=`dynamic` and `enable_mac_auth`==`true`
 - `mac_auth_preferred` (Boolean) Only if `mode`!=`dynamic` + `enable_mac_auth`==`true` + `mac_auth_only`==`false`, dot1x will be given priority then mac_auth. Enable this to prefer mac_auth over dot1x.
 - `mac_auth_protocol` (String) Only if `mode`!=`dynamic` and `enable_mac_auth`==`true`. Select `pap`, `eap-peap`, or `eap-md5`. When Mist NAC is enabled, this is forced to `pap`, unless `mist_nac.enable_eap_md5_for_mab` is enabled; then `eap-md5` is kept and the port performs MAB (mac-radius) while sending EAP-MD5. enum: `eap-md5`, `eap-peap`, `pap`.
 - `mac_limit` (String) Only if `mode`!=`dynamic` max number of mac addresses, default is 0 for unlimited, otherwise range is 1 to 16383 (upper bound constrained by platform)
+- `mcast_router_link` (Boolean) For a bridged-overlay fabric (no PIM/eOISM), flag a port (ESI-LAG or plain trunk) that faces an external PIM router. Every multicast-enabled network carried on the port gets `igmp-snooping <vlan> interface <intf> multicast-router-interface`, so IGMP reports and multicast traffic forward toward that external router
 - `mode` (String) Switching mode for this port usage. enum: `access`, `dynamic`, `inet`, `trunk`.
 - `mtu` (String) Only if `mode`!=`dynamic` media maximum transmission unit (MTU) is the largest data unit that can be forwarded without fragmentation. Value between 256 and 9216, default value is 1514.
 - `networks` (List of String) Only if `mode`==`trunk`. Network or VLAN names to trunk
@@ -410,7 +414,7 @@ Optional:
 - `poe_priority` (String) Only if `mode`!=`dynamic`. PoE priority for ports using this port usage. enum: `low`, `high`.
 - `port_auth` (String) Only if `mode`!=`dynamic`. 802.1X authentication mode for this port usage. enum: `dot1x`.
 - `port_network` (String) Only if `mode`!=`dynamic`. Native network/vlan for untagged traffic
-- `reauth_interval` (String) Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval range between 10 and 65535 (default: 3600)
+- `reauth_interval` (String) Only if `mode`!=`dynamic` and `port_auth`=`dot1x` reauthentication interval in seconds, `0` (disables reauthentication) or between 10 and 65535 (default: 3600)
 - `reset_default_when` (String) Only if `mode`==`dynamic`. Condition that resets a dynamic port to the default port usage. enum: `link_down`, `none`.
 - `rules` (Attributes List) Only if `mode`==`dynamic`. Dynamic matching rules that select the port usage to apply (see [below for nested schema](#nestedatt--port_usages--rules))
 - `server_fail_network` (String) Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Sets server fail fallback vlan
@@ -475,6 +479,7 @@ Optional:
 - `coa_port` (String) UDP port used for RADIUS Change of Authorization (CoA)
 - `fast_dot1x_timers` (Boolean) Whether fast 802.1X timers are enabled for RADIUS authentication
 - `network` (String) Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip
+- `no_resolve_radius_hostname` (Boolean) By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname
 - `source_ip` (String) Use `network` or `source_ip`. Explicit source IP address for RADIUS traffic
 
 <a id="nestedatt--radius_config--acct_servers"></a>
@@ -675,6 +680,7 @@ Optional:
 - `community` (List of String) BGP communities that routes must match
 - `prefix` (List of String) Route prefixes that routes must match
 - `protocol` (List of String) enum: `bgp`, `direct`, `evpn`, `ospf`, `static`
+- `tag` (List of Number) Optional route-tag values to match (1-4294967295), supported on AOS-CX. A route matches when its tag is any value in this list. `extra_routes.tag` remains a scalar integer that sets the tag on a static route
 
 
 
@@ -906,6 +912,7 @@ Optional:
 Optional:
 
 - `additional_config_cmds` (List of String) Additional Junos CLI commands applied when this matching rule matches
+- `aoscx_internal_vlan_range` (String) AOS-CX only. VLAN IDs reserved for routed-only ports/L3 LAGs; set when no range exists or to avoid data-VLAN conflicts. Format `N-M` (empty string means unset) with 2 <= N < M <= 4094 (M <= 4090 for 10000). Inclusive range size limits: at most 256 IDs for 8320, and at most 1280 IDs for 8325/8325H/10000. When unset/invalid, 6200 silently emits `4041-4094`; the `4041-4094` defaults of 8320/8325/8325H and `4019-4090` of 10000 are factory-only
 - `default_port_usage` (String) Port usage to assign to switch ports without any port usage assigned. Default: `default` to preserve default behavior
 - `ip_config` (Attributes) In-band management IP configuration applied when this matching rule matches (see [below for nested schema](#nestedatt--switch_matching--rules--ip_config))
 - `match_model` (String) string the switch model must start with to use this rule. It is possible to combine with the `match_name` and `match_role` attributes
@@ -1000,6 +1007,7 @@ Optional:
 - `config_revert_timer` (Number) Rollback timer for commit confirmed
 - `dhcp_option_fqdn` (Boolean) Enable to provide the FQDN with DHCP option 81
 - `disable_oob_down_alarm` (Boolean) Whether to suppress alarms when the switch out-of-band management interface is down
+- `enable_hw_resource_monitor` (Boolean) Alarm before a switch forwarding table (MAC, routes, next-hops) fills up, instead of silently dropping traffic
 - `fips_enabled` (Boolean) Whether FIPS mode is enabled on the switch
 - `local_accounts` (Attributes Map) Local switch user accounts keyed by username (see [below for nested schema](#nestedatt--switch_mgmt--local_accounts))
 - `mxedge_proxy_host` (String) IP address or FQDN of the Mist Edge used to proxy the switch management traffic to the Mist Cloud

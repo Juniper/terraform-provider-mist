@@ -75,6 +75,7 @@ resource "mist_site_setting" "site_one" {
 - `juniper_srx` (Attributes) SRX integration settings for the site (see [below for nested schema](#nestedatt--juniper_srx))
 - `led` (Attributes) AP LED behavior configured for the site (see [below for nested schema](#nestedatt--led))
 - `marvis` (Attributes) AI assistant settings for Marvis at the site (see [below for nested schema](#nestedatt--marvis))
+- `mnha_config` (Attributes) Multi-Node HA (MNHA) settings for SRX devices at the site, shared and inherited by both node device objects (see [below for nested schema](#nestedatt--mnha_config))
 - `mxedge_mgmt` (Attributes) Mist Edge management access settings for the site (see [below for nested schema](#nestedatt--mxedge_mgmt))
 - `mxtunnel` (Attributes) Site Mist Tunnel configuration (see [below for nested schema](#nestedatt--mxtunnel))
 - `occupancy` (Attributes) Analytics settings for site occupancy (see [below for nested schema](#nestedatt--occupancy))
@@ -472,6 +473,35 @@ Optional:
 
 
 
+<a id="nestedatt--mnha_config"></a>
+### Nested Schema for `mnha_config`
+
+Optional:
+
+- `enabled` (Boolean) Whether MNHA mode is enabled
+- `icl` (Attributes) Inter-Chassis Link (ICL) settings between the two MNHA nodes (see [below for nested schema](#nestedatt--mnha_config--icl))
+- `node_macs` (List of String) Cluster membership, positional. Index 0 is `node0`, index 1 is `node1`
+- `redundancy_groups` (Attributes Map) Redundancy groups (SRGs) overrides, keyed by the redundancy group number. Override-only: by default the primary node derives from the group number (odd -> `node0`, even -> `node1`, mirroring the chassis cluster RG1-node0/RG2-node1 convention, so active/active is SRG1 on `node0` and SRG2 on `node1`). Only list a group to override the default primary node or to set its shared `probe_host` (see [below for nested schema](#nestedatt--mnha_config--redundancy_groups))
+
+<a id="nestedatt--mnha_config--icl"></a>
+### Nested Schema for `mnha_config.icl`
+
+Optional:
+
+- `back_to_back` (Boolean) Whether the ICL is directly wired between the two nodes
+- `encrypted` (Boolean) Whether the ICL is encrypted (IPsec)
+
+
+<a id="nestedatt--mnha_config--redundancy_groups"></a>
+### Nested Schema for `mnha_config.redundancy_groups`
+
+Optional:
+
+- `primary_node` (String) Node that is primary for this redundancy group. enum: `node0`, `node1`.
+- `probe_host` (String) SRG activeness-probe destination IP, the same for all nodes. Defaults to the port's gateway. The source IP is automatically the node loopback router-id
+
+
+
 <a id="nestedatt--mxedge_mgmt"></a>
 ### Nested Schema for `mxedge_mgmt`
 
@@ -494,20 +524,23 @@ Optional:
 - `ap_subnets` (List of String) AP source subnets allowed to establish Mist Tunnels
 - `auto_preemption` (Attributes) Preemption behavior for restoring preferred tunnel peers after failover (see [below for nested schema](#nestedatt--mxtunnel--auto_preemption))
 - `clusters` (Attributes List) Tunnel peer clusters used by APs for this site Mist Tunnel (see [below for nested schema](#nestedatt--mxtunnel--clusters))
-- `created_time` (Number) Timestamp when the site Mist Tunnel configuration was created
 - `enabled` (Boolean) Whether site Mist Tunnel tunneling is enabled
-- `for_site` (Boolean) Whether this Mist Tunnel configuration is scoped to a site
 - `hello_interval` (Number) In seconds, used as heartbeat to detect if a tunnel is alive. AP will try another peer after missing N hellos specified by hello_retries
 - `hello_retries` (Number) Number of missed hello heartbeats before an AP tries another tunnel peer
 - `hosts` (List of String) Tunnel peer hostnames or IP addresses reachable from APs
-- `id` (String) Unique value identifying the site Mist Tunnel configuration
-- `modified_time` (Number) Timestamp when the site Mist Tunnel configuration was last modified
 - `mtu` (Number) 0 to enable MTU, 552-1500 to start MTU with a lower MTU
-- `org_id` (String) Identifier of the org that owns the site Mist Tunnel configuration
 - `protocol` (String) Encapsulation protocol used for the site Mist Tunnel. enum: `ip`, `udp`.
 - `radsec` (Attributes) TLS-secured RADIUS proxy settings for the site Mist Tunnel (see [below for nested schema](#nestedatt--mxtunnel--radsec))
-- `site_id` (String) Identifier of the site that owns this Mist Tunnel configuration
 - `vlan_ids` (List of Number) List of VLAN IDs carried by this site Mist Tunnel
+
+Read-Only:
+
+- `created_time` (Number) Timestamp when the site Mist Tunnel configuration was created
+- `for_site` (Boolean) Whether this Mist Tunnel configuration is scoped to a site
+- `id` (String) Unique value identifying the site Mist Tunnel configuration
+- `modified_time` (Number) Timestamp when the site Mist Tunnel configuration was last modified
+- `org_id` (String) Identifier of the org that owns the site Mist Tunnel configuration
+- `site_id` (String) Identifier of the site that owns this Mist Tunnel configuration
 
 <a id="nestedatt--mxtunnel--additional_mxtunnels"></a>
 ### Nested Schema for `mxtunnel.additional_mxtunnels`

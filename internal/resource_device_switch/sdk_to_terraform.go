@@ -19,6 +19,7 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceSwitch) (DeviceSwitc
 	var aclPolicies = types.ListNull(AclPoliciesValue{}.Type(ctx))
 	var aclTags = types.MapNull(AclTagsValue{}.Type(ctx))
 	var additionalConfigCmds = types.ListNull(types.StringType)
+	var aoscxInternalVlanRange types.String
 	var bgpConfig = types.MapNull(BgpConfigValue{}.Type(ctx))
 	var defaultPortUsage types.String
 	var dhcpSnooping = NewDhcpSnoopingValueNull()
@@ -82,6 +83,9 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceSwitch) (DeviceSwitc
 	}
 	if data.AdditionalConfigCmds != nil {
 		additionalConfigCmds = mistutils.ListOfStringSdkToTerraform(data.AdditionalConfigCmds)
+	}
+	if data.AoscxInternalVlanRange != nil {
+		aoscxInternalVlanRange = types.StringValue(*data.AoscxInternalVlanRange)
 	}
 	if len(data.BgpConfig) > 0 {
 		bgpConfig = bgpConfigSdkToTerraform(ctx, &diags, data.BgpConfig)
@@ -254,6 +258,7 @@ func SdkToTerraform(ctx context.Context, data *models.DeviceSwitch) (DeviceSwitc
 	state.AclPolicies = aclPolicies
 	state.AclTags = aclTags
 	state.AdditionalConfigCmds = additionalConfigCmds
+	state.AoscxInternalVlanRange = aoscxInternalVlanRange
 	state.BgpConfig = bgpConfig
 	state.DefaultPortUsage = defaultPortUsage
 	state.DeviceId = deviceId

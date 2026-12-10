@@ -50,6 +50,10 @@ resource "mist_org_apitoken" "apitoken_one" {
 
 ### Optional
 
+- `oauth_enabled` (Boolean) Whether this token can be used as an OAuth2 client. When enabled, the response includes an `oauth_client_id` to use as the OAuth2 `client_id`, and the token `key` is the `client_secret`
+- `oauth_pkce_required` (Boolean) Require PKCE (`code_challenge` with `S256`) on the authorize request for all redirect URIs. PKCE is always enforced for loopback (`http://127.0.0.1[:port]`) redirects regardless of this flag; set this to also mandate it for the pre-registered `https` redirect URIs
+- `oauth_redirect_uris` (List of String) Pre-registered OAuth2 redirect URIs. Each must be an absolute `https` URL and is matched exactly at `/orgs/oauth/authorize`. The loopback URL `http://127.0.0.1[:port]` is always allowed for native/CLI clients and need not be listed
+- `oauth_ttl` (Number) Access token TTL in seconds when the token is used as an OAuth2 client
 - `src_ips` (List of String) Allowed source IP addresses or CIDRs from which the token may be used
 
 ### Read-Only
@@ -57,6 +61,7 @@ resource "mist_org_apitoken" "apitoken_one" {
 - `created_by` (String) email of the token creator / null if creator is deleted
 - `id` (String) Unique identifier of the organization API token
 - `key` (String, Sensitive) Token secret key. The full API Token is only returned when the API token is created and can only be partially retrieved afterward
+- `oauth_client_id` (String) Composite OAuth2 `client_id` (`<org_id>.<token_id>`) to use when the token is used as an OAuth2 client. Only present when `oauth_enabled`==`true`
 
 <a id="nestedatt--privileges"></a>
 ### Nested Schema for `privileges`

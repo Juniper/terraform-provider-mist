@@ -54,6 +54,8 @@ func (r *siteWebhookResource) Metadata(_ context.Context, req resource.MetadataR
 
 func (r *siteWebhookResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		// version 1: `rules` changed from a list of rules to a map of rules by topic (see UpgradeState)
+		Version: 1,
 		MarkdownDescription: docCategorySite + "This resource manages Site Webhooks.\n\n" +
 			"A Site Webhook is a configuration that allows real-time events and data from a specific site to be pushed to a provided url.  \n" +
 			"It enables the collection of information about various topics such as device events, alarms, audits, client sessions and location updates at the site level.  \n" +

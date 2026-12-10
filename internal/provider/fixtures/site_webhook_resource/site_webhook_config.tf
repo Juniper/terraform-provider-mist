@@ -41,13 +41,27 @@ topics = [
   "device-events",
   "alarms"
 ]
-rules = [
-  {
-    action = "permit"
-    topic  = "device-events"
-  },
-  {
-    action = "permit"
-    topic  = "alarms"
-  }
-]
+rules = {
+  "device-events" = [
+    {
+      action = "accept"
+      matching = {
+        type = ["AP_DISCONNECTED", "SW_DISCONNECTED"]
+      }
+    },
+    {
+      action = "drop"
+      matching = {
+        type = ["AP_RESTARTED"]
+      }
+    }
+  ]
+  "alarms" = [
+    {
+      action = "accept"
+      matching = {
+        severity = ["critical", "major"]
+      }
+    }
+  ]
+}

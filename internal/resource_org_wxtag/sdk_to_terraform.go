@@ -15,6 +15,7 @@ func SdkToTerraform(ctx context.Context, data models.WxlanTag) (OrgWxtagModel, d
 	var state OrgWxtagModel
 	var diags diag.Diagnostics
 
+	var gbpTags = types.ListNull(types.Int64Type)
 	var mac types.String
 	var match types.String
 	var op types.String
@@ -22,6 +23,9 @@ func SdkToTerraform(ctx context.Context, data models.WxlanTag) (OrgWxtagModel, d
 	var values = types.ListNull(types.StringType)
 	var vlanId types.String
 
+	if data.GbpTags != nil {
+		gbpTags = mistutils.ListOfIntSdkToTerraform(data.GbpTags)
+	}
 	if data.Mac.Value() != nil {
 		mac = types.StringValue(*data.Mac.Value())
 	}
@@ -46,6 +50,7 @@ func SdkToTerraform(ctx context.Context, data models.WxlanTag) (OrgWxtagModel, d
 
 	state.Name = types.StringValue(data.Name)
 
+	state.GbpTags = gbpTags
 	state.Mac = mac
 	state.Match = match
 	state.Op = op
