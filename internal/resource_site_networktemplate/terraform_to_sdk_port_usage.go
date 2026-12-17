@@ -119,6 +119,9 @@ func portUsageTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d bas
 		if puAttrValue.EnableQos.ValueBoolPointer() != nil {
 			newPu.EnableQos = models.ToPointer(puAttrValue.EnableQos.ValueBool())
 		}
+		if puAttrValue.Family.ValueStringPointer() != nil {
+			newPu.Family = models.NewOptional(models.ToPointer(models.SwitchPortUsageFamilyEnum(puAttrValue.Family.ValueString())))
+		}
 		if puAttrValue.GuestNetwork.ValueStringPointer() != nil {
 			newPu.GuestNetwork = models.NewOptional(models.ToPointer(puAttrValue.GuestNetwork.ValueString()))
 		}
@@ -166,6 +169,9 @@ func portUsageTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d bas
 		}
 		if puAttrValue.PoeKeepStateWhenReboot.ValueBoolPointer() != nil {
 			newPu.PoeKeepStateWhenReboot = models.ToPointer(puAttrValue.PoeKeepStateWhenReboot.ValueBool())
+		}
+		if puAttrValue.PoeLegacyPd.ValueBoolPointer() != nil {
+			newPu.PoeLegacyPd = models.ToPointer(puAttrValue.PoeLegacyPd.ValueBool())
 		}
 		if puAttrValue.PoePriority.ValueStringPointer() != nil {
 			newPu.PoePriority = (*models.PoePriorityEnum)(puAttrValue.PoePriority.ValueStringPointer())

@@ -84,7 +84,7 @@ func SiteEvpnTopologyResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "Overlay BGP Local AS Number",
 								MarkdownDescription: "Overlay BGP Local AS Number",
 								Validators: []validator.Int64{
-									int64validator.Between(1, 65535),
+									int64validator.Between(1, 4294967293),
 								},
 								Default: int64default.StaticInt64(65000),
 							},
@@ -135,7 +135,7 @@ func SiteEvpnTopologyResourceSchema(ctx context.Context) schema.Schema {
 								Description:         "Underlay BGP Base AS Number",
 								MarkdownDescription: "Underlay BGP Base AS Number",
 								Validators: []validator.Int64{
-									int64validator.Between(1, 65535),
+									int64validator.Between(1, 4294967293),
 								},
 								Default: int64default.StaticInt64(65001),
 							},

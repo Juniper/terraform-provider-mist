@@ -69,6 +69,10 @@ mnha_config = {
   }
 }
 networks = {
+  "routed" = {
+    vlan_id = ""
+    subnet = "10.255.30.1/29"
+  }
   "lan" = {
     vlan_id = "100"
     subnet = "192.168.1.0/24"
@@ -143,7 +147,9 @@ port_usages = {
     poe_disabled = false
     poe_priority = "low"
     poe_keep_state_when_reboot = true
+    poe_legacy_pd = true
     enable_qos = true
+    family = "junos"
     mcast_router_link = true
     storm_control = {
       no_broadcast = false
@@ -192,6 +198,7 @@ radius_config = {
   auth_servers_timeout = 5
   coa_enabled = true
   coa_port = 3799
+  enabled = true
   network = "lan"
   no_resolve_radius_hostname = true
   source_ip = "192.168.1.100"

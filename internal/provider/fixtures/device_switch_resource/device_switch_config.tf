@@ -38,6 +38,7 @@
         secret = "radius-config-secret-1"
       }
     ]
+    enabled                    = true
     no_resolve_radius_hostname = true
   }
   vrf_config = {
@@ -229,12 +230,14 @@
       description      = "Access port usage"
       disabled         = false
       enable_qos       = true
+      family           = "junos"
       mac_limit        = "5"
       mode             = "access"
       networks         = ["lan"]
       no_local_port_config        = false
       poe_priority                = "high"
       poe_keep_state_when_reboot  = true
+      poe_legacy_pd               = true
       port_network                = "lan"
       speed                       = "auto"
       stp_disable      = false
@@ -419,6 +422,10 @@
     }
   }
   networks = {
+    "routed" = {
+      vlan_id = ""
+      subnet  = "10.255.30.1/29"
+    }
     "corp" = {
       vlan_id = "100"
       subnet  = "10.100.0.0/24"

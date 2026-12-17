@@ -137,6 +137,10 @@
   }
 
   networks = {
+    "routed" = {
+      vlan_id           = ""
+      subnet            = "10.255.30.1/29"
+    }
     "lan" = {
       vlan_id           = "100"
       subnet            = "192.168.1.0/24"
@@ -262,12 +266,14 @@
       description            = "Access port usage"
       disabled               = false
       enable_qos             = true
+      family                 = "junos"
       mac_limit              = 10
       no_local_port_config   = false
       persist_mac            = true
       poe_disabled           = false
       poe_priority           = "high"
       poe_keep_state_when_reboot = true
+      poe_legacy_pd          = true
       speed                  = "auto"
       duplex                 = "auto"
       disable_autoneg        = false
@@ -358,6 +364,7 @@
     auth_server_selection   = "ordered"
     coa_enabled            = true
     coa_port               = "3799"
+    enabled                = true
     fast_dot1x_timers      = true
     network                = "management"
     no_resolve_radius_hostname = true

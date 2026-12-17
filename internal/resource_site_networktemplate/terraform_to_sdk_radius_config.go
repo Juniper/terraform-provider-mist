@@ -96,6 +96,9 @@ func radiusConfigTerraformToSdk(d RadiusConfigValue) *models.SwitchRadiusConfig 
 	if d.CoaPort.ValueStringPointer() != nil {
 		data.CoaPort = models.ToPointer(models.RadiusCoaPortContainer.FromString(d.CoaPort.ValueString()))
 	}
+	if d.Enabled.ValueBoolPointer() != nil {
+		data.Enabled = d.Enabled.ValueBoolPointer()
+	}
 	if d.FastDot1xTimers.ValueBoolPointer() != nil {
 		data.FastDot1xTimers = d.FastDot1xTimers.ValueBoolPointer()
 	}

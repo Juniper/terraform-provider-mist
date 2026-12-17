@@ -45,7 +45,7 @@ func mxtunnelSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *mod
 	}
 
 	if d.ApSubnets != nil {
-		apSubnets = mistutils.ListOfStringSdkToTerraform(d.ApSubnets)
+		apSubnets = mistutils.SiteMxtunnelApSubnetsAsArrayOfString(*d.ApSubnets)
 	}
 
 	if d.AutoPreemption != nil {
