@@ -175,6 +175,7 @@ type SiteNetworktemplatePortUsagesValue struct {
 	DynamicVlanNetworks                      []string                              `cty:"dynamic_vlan_networks" hcl:"dynamic_vlan_networks"`
 	EnableMacAuth                            *bool                                 `cty:"enable_mac_auth" hcl:"enable_mac_auth"`
 	EnableQos                                *bool                                 `cty:"enable_qos" hcl:"enable_qos"`
+	Family                                   *string                               `cty:"family" hcl:"family"`
 	GuestNetwork                             *string                               `cty:"guest_network" hcl:"guest_network"`
 	InterIsolationNetworkLink                *bool                                 `cty:"inter_isolation_network_link" hcl:"inter_isolation_network_link"`
 	InterSwitchLink                          *bool                                 `cty:"inter_switch_link" hcl:"inter_switch_link"`
@@ -191,6 +192,7 @@ type SiteNetworktemplatePortUsagesValue struct {
 	PersistMac                               *bool                                 `cty:"persist_mac" hcl:"persist_mac"`
 	PoeDisabled                              *bool                                 `cty:"poe_disabled" hcl:"poe_disabled"`
 	PoeKeepStateWhenReboot                   *bool                                 `cty:"poe_keep_state_when_reboot" hcl:"poe_keep_state_when_reboot"`
+	PoeLegacyPd                              *bool                                 `cty:"poe_legacy_pd" hcl:"poe_legacy_pd"`
 	PoePriority                              *string                               `cty:"poe_priority" hcl:"poe_priority"`
 	PortAuth                                 *string                               `cty:"port_auth" hcl:"port_auth"`
 	PortNetwork                              *string                               `cty:"port_network" hcl:"port_network"`
@@ -240,6 +242,7 @@ type SiteNetworktemplateRadiusConfigValue struct {
 	AuthServersTimeout      *int64                                `cty:"auth_servers_timeout" hcl:"auth_servers_timeout"`
 	CoaEnabled              *bool                                 `cty:"coa_enabled" hcl:"coa_enabled"`
 	CoaPort                 *string                               `cty:"coa_port" hcl:"coa_port"`
+	Enabled                 *bool                                 `cty:"enabled" hcl:"enabled"`
 	FastDot1xTimers         *bool                                 `cty:"fast_dot1x_timers" hcl:"fast_dot1x_timers"`
 	Network                 *string                               `cty:"network" hcl:"network"`
 	NoResolveRadiusHostname *bool                                 `cty:"no_resolve_radius_hostname" hcl:"no_resolve_radius_hostname"`

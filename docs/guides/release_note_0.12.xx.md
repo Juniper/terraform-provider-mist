@@ -7,6 +7,32 @@ description: |-
 
 # Release Notes for v0.12.xx
 
+## Release Notes for v0.12.1
+**Release Date**: December 2026
+
+This release updates the provider to the Mist OpenAPI v2611.1.5 (`mistapi-go` SDK v0.4.113).
+
+### General Changes
+
+#### Attributes added
+
+- **`mist_device_switch`, `mist_org_deviceprofile_switch`, `mist_org_networktemplate`, and `mist_site_networktemplate` resources**:
+  - `port_usages.<key>.family` — Switch platform(s) the port usage is applied to (`aos`, `aoscx`, `all`, `junos`, or `junos+aoscx`)
+  - `port_usages.<key>.poe_legacy_pd` — Enable the detection of legacy (pre-standard) PoE powered devices
+  - `radius_config.enabled` — Whether port-access RADIUS is enabled
+
+#### Changed
+
+- **`mist_org_evpn_topology` and `mist_site_evpn_topology` resources**: The maximum of `evpn_options.overlay.as` and `evpn_options.underlay.as_base` was raised from `65535` to `4294967293`.
+
+#### Fixed
+
+- **`mist_device_switch`, `mist_org_deviceprofile_switch`, `mist_org_networktemplate`, and `mist_site_networktemplate` resources**: `port_usages.<key>.family`, `port_usages.<key>.poe_legacy_pd`, and `radius_config.enabled` were not supported by the provider, and were removed from Mist on every apply without being shown in the plan. Add them to your configuration to keep them.
+
+- **`mist_device_switch`, `mist_org_deviceprofile_switch`, `mist_org_networktemplate`, and `mist_site_networktemplate` resources**: A routed network without a VLAN can now be configured and imported. `networks.<key>.vlan_id` now accepts an empty string (the attribute is still required), and `networks.<key>.subnet` now accepts an interface address within the prefix (e.g. `192.168.253.253/24`).
+
+- **`mist_site_setting` and `mist_site_networktemplate` resources**: `mxtunnel.ap_subnets` can now be returned by Mist as either a list or a string. A string (e.g. the empty string set by the Mist UI when no AP subnet is configured) is treated as not set. This fixes the known issue listed in v0.12.0.
+
 ## Release Notes for v0.12.0
 **Release Date**: December 2026
 

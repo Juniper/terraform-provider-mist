@@ -125,6 +125,7 @@ func radiusConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 	var authServersTimeout basetypes.Int64Value
 	var coaEnabled basetypes.BoolValue
 	var coaPort basetypes.StringValue
+	var enabled basetypes.BoolValue
 	var fastDot1xTimers basetypes.BoolValue
 	var network basetypes.StringValue
 	var noResolveRadiusHostname basetypes.BoolValue
@@ -157,6 +158,9 @@ func radiusConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 	if d != nil && d.CoaPort != nil {
 		coaPort = mistutils.RadiusCoaPortAsString(d.CoaPort)
 	}
+	if d != nil && d.Enabled != nil {
+		enabled = types.BoolValue(*d.Enabled)
+	}
 	if d != nil && d.FastDot1xTimers != nil {
 		fastDot1xTimers = types.BoolValue(*d.FastDot1xTimers)
 	}
@@ -180,6 +184,7 @@ func radiusConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d 
 		"auth_server_selection":      authServerSelection,
 		"coa_enabled":                coaEnabled,
 		"coa_port":                   coaPort,
+		"enabled":                    enabled,
 		"fast_dot1x_timers":          fastDot1xTimers,
 		"network":                    network,
 		"no_resolve_radius_hostname": noResolveRadiusHostname,

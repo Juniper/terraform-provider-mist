@@ -17,7 +17,10 @@ func mxtunnelTerraformToSdk(ctx context.Context, diags *diag.Diagnostics, d Mxtu
 	data := models.SiteMxtunnel{}
 
 	if !d.ApSubnets.IsNull() && !d.ApSubnets.IsUnknown() {
-		data.ApSubnets = mistutils.ListOfStringTerraformToSdk(d.ApSubnets)
+		// an empty list is not sent, as with the previous []string SDK type (omitempty)
+		if apSubnets := mistutils.ListOfStringTerraformToSdk(d.ApSubnets); len(apSubnets) > 0 {
+			data.ApSubnets = models.ToPointer(models.SiteMxtunnelApSubnetsContainer.FromArrayOfString(apSubnets))
+		}
 	}
 
 	if !d.AutoPreemption.IsNull() && !d.AutoPreemption.IsUnknown() {

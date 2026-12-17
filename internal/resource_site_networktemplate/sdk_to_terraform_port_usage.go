@@ -118,6 +118,7 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		var dynamicVlanNetworks = types.ListNull(types.StringType)
 		var enableMacAuth basetypes.BoolValue
 		var enableQos basetypes.BoolValue
+		var family basetypes.StringValue
 		var guestNetwork basetypes.StringValue
 		var interIsolationNetwork basetypes.BoolValue
 		var interSwitchLink basetypes.BoolValue
@@ -134,6 +135,7 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		var persistMac basetypes.BoolValue
 		var poeDisabled basetypes.BoolValue
 		var poeKeepStateWhenReboot basetypes.BoolValue
+		var poeLegacyPd basetypes.BoolValue
 		var poePriority basetypes.StringValue
 		var portAuth basetypes.StringValue
 		var portNetwork basetypes.StringValue
@@ -196,6 +198,9 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		if d.EnableQos != nil {
 			enableQos = types.BoolValue(*d.EnableQos)
 		}
+		if d.Family.Value() != nil {
+			family = types.StringValue(string(*d.Family.Value()))
+		}
 		if d.GuestNetwork.Value() != nil {
 			guestNetwork = types.StringValue(*d.GuestNetwork.Value())
 		}
@@ -243,6 +248,9 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 		}
 		if d.PoeKeepStateWhenReboot != nil {
 			poeKeepStateWhenReboot = types.BoolValue(*d.PoeKeepStateWhenReboot)
+		}
+		if d.PoeLegacyPd != nil {
+			poeLegacyPd = types.BoolValue(*d.PoeLegacyPd)
 		}
 		if d.PoePriority != nil {
 			poePriority = types.StringValue(string(*d.PoePriority))
@@ -317,6 +325,7 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 			"dynamic_vlan_networks":                           dynamicVlanNetworks,
 			"enable_mac_auth":                                 enableMacAuth,
 			"enable_qos":                                      enableQos,
+			"family":                                          family,
 			"guest_network":                                   guestNetwork,
 			"inter_isolation_network_link":                    interIsolationNetwork,
 			"inter_switch_link":                               interSwitchLink,
@@ -333,6 +342,7 @@ func portUsagesSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, m ma
 			"persist_mac":                                     persistMac,
 			"poe_disabled":                                    poeDisabled,
 			"poe_keep_state_when_reboot":                      poeKeepStateWhenReboot,
+			"poe_legacy_pd":                                   poeLegacyPd,
 			"poe_priority":                                    poePriority,
 			"port_auth":                                       portAuth,
 			"port_network":                                    portNetwork,

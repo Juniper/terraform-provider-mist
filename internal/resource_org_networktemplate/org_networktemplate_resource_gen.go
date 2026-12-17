@@ -785,7 +785,7 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Optional for pure switching, required when L3 / routing features are used",
 							MarkdownDescription: "Optional for pure switching, required when L3 / routing features are used",
 							Validators: []validator.String{
-								stringvalidator.Any(mistvalidator.ParseCidr(true, false), mistvalidator.ParseVar()),
+								stringvalidator.Any(mistvalidator.ParseCidrSubnetOnly(true, false), mistvalidator.ParseVar()),
 							},
 						},
 						"subnet6": schema.StringAttribute{
@@ -801,7 +801,7 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "VLAN identifier for this switch network",
 							MarkdownDescription: "VLAN identifier for this switch network",
 							Validators: []validator.String{
-								stringvalidator.Any(mistvalidator.ParseInt(1, 4094), mistvalidator.ParseVar()),
+								stringvalidator.Any(mistvalidator.ParseInt(1, 4094), mistvalidator.ParseVar(), stringvalidator.OneOf("")),
 							},
 						},
 					},
@@ -1192,6 +1192,21 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 								mistvalidator.ForbiddenWhenValueIsWithDefault(path.MatchRelative().AtParent().AtName("mode"), types.StringValue("dynamic"), types.BoolValue(false)),
 							},
 						},
+						"family": schema.StringAttribute{
+							Optional:            true,
+							Description:         "Only if `mode`!=`dynamic`. Switch platform(s) this port usage is applied to. Junos switches use `junos`, `junos+aoscx` and `all`; AOS-CX switches use `aoscx`, `aos`, `junos+aoscx` and `all`. enum: `aos`, `aoscx`, `all`, `junos`, `junos+aoscx`.",
+							MarkdownDescription: "Only if `mode`!=`dynamic`. Switch platform(s) this port usage is applied to. Junos switches use `junos`, `junos+aoscx` and `all`; AOS-CX switches use `aoscx`, `aos`, `junos+aoscx` and `all`. enum: `aos`, `aoscx`, `all`, `junos`, `junos+aoscx`.",
+							Validators: []validator.String{
+								stringvalidator.OneOf(
+									"",
+									"aos",
+									"aoscx",
+									"all",
+									"junos",
+									"junos+aoscx",
+								),
+							},
+						},
 						"guest_network": schema.StringAttribute{
 							Optional:            true,
 							Description:         "Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Which network to put the device into if the device cannot do dot1x. default is null (i.e. not allowed)",
@@ -1326,6 +1341,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 							Description:         "Only if `mode`!=`dynamic`. Whether Perpetual PoE is enabled; keeps PoE state across reboots",
 							MarkdownDescription: "Only if `mode`!=`dynamic`. Whether Perpetual PoE is enabled; keeps PoE state across reboots",
 							Default:             booldefault.StaticBool(false),
+						},
+						"poe_legacy_pd": schema.BoolAttribute{
+							Optional:            true,
+							Description:         "Only if `mode`!=`dynamic`. Whether to enable detection of legacy (pre-standard) PoE powered devices on ports using this port usage. Ignored when `poe_disabled`==`true`, when `family`==`junos+aoscx`, or on switch models without legacy PD support",
+							MarkdownDescription: "Only if `mode`!=`dynamic`. Whether to enable detection of legacy (pre-standard) PoE powered devices on ports using this port usage. Ignored when `poe_disabled`==`true`, when `family`==`junos+aoscx`, or on switch models without legacy PD support",
 						},
 						"poe_priority": schema.StringAttribute{
 							Optional:            true,
@@ -1791,6 +1811,11 @@ func OrgNetworktemplateResourceSchema(ctx context.Context) schema.Schema {
 						Description:         "UDP port used for RADIUS Change of Authorization (CoA)",
 						MarkdownDescription: "UDP port used for RADIUS Change of Authorization (CoA)",
 						Default:             stringdefault.StaticString(""),
+					},
+					"enabled": schema.BoolAttribute{
+						Optional:            true,
+						Description:         "Whether port-access RADIUS is enabled",
+						MarkdownDescription: "Whether port-access RADIUS is enabled",
 					},
 					"fast_dot1x_timers": schema.BoolAttribute{
 						Optional:            true,
@@ -14735,6 +14760,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 			fmt.Sprintf(`enable_qos expected to be basetypes.BoolValue, was: %T`, enableQosAttribute))
 	}
 
+	familyAttribute, ok := attributes["family"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`family is missing from object`)
+
+		return nil, diags
+	}
+
+	familyVal, ok := familyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`family expected to be basetypes.StringValue, was: %T`, familyAttribute))
+	}
+
 	guestNetworkAttribute, ok := attributes["guest_network"]
 
 	if !ok {
@@ -15021,6 +15064,24 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`poe_keep_state_when_reboot expected to be basetypes.BoolValue, was: %T`, poeKeepStateWhenRebootAttribute))
+	}
+
+	poeLegacyPdAttribute, ok := attributes["poe_legacy_pd"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`poe_legacy_pd is missing from object`)
+
+		return nil, diags
+	}
+
+	poeLegacyPdVal, ok := poeLegacyPdAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`poe_legacy_pd expected to be basetypes.BoolValue, was: %T`, poeLegacyPdAttribute))
 	}
 
 	poePriorityAttribute, ok := attributes["poe_priority"]
@@ -15384,6 +15445,7 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		DynamicVlanNetworks:                      dynamicVlanNetworksVal,
 		EnableMacAuth:                            enableMacAuthVal,
 		EnableQos:                                enableQosVal,
+		Family:                                   familyVal,
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
@@ -15400,6 +15462,7 @@ func (t PortUsagesType) ValueFromObject(ctx context.Context, in basetypes.Object
 		PersistMac:                               persistMacVal,
 		PoeDisabled:                              poeDisabledVal,
 		PoeKeepStateWhenReboot:                   poeKeepStateWhenRebootVal,
+		PoeLegacyPd:                              poeLegacyPdVal,
 		PoePriority:                              poePriorityVal,
 		PortAuth:                                 portAuthVal,
 		PortNetwork:                              portNetworkVal,
@@ -15738,6 +15801,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 			fmt.Sprintf(`enable_qos expected to be basetypes.BoolValue, was: %T`, enableQosAttribute))
 	}
 
+	familyAttribute, ok := attributes["family"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`family is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	familyVal, ok := familyAttribute.(basetypes.StringValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`family expected to be basetypes.StringValue, was: %T`, familyAttribute))
+	}
+
 	guestNetworkAttribute, ok := attributes["guest_network"]
 
 	if !ok {
@@ -16024,6 +16105,24 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		diags.AddError(
 			"Attribute Wrong Type",
 			fmt.Sprintf(`poe_keep_state_when_reboot expected to be basetypes.BoolValue, was: %T`, poeKeepStateWhenRebootAttribute))
+	}
+
+	poeLegacyPdAttribute, ok := attributes["poe_legacy_pd"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`poe_legacy_pd is missing from object`)
+
+		return NewPortUsagesValueUnknown(), diags
+	}
+
+	poeLegacyPdVal, ok := poeLegacyPdAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`poe_legacy_pd expected to be basetypes.BoolValue, was: %T`, poeLegacyPdAttribute))
 	}
 
 	poePriorityAttribute, ok := attributes["poe_priority"]
@@ -16387,6 +16486,7 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		DynamicVlanNetworks:                      dynamicVlanNetworksVal,
 		EnableMacAuth:                            enableMacAuthVal,
 		EnableQos:                                enableQosVal,
+		Family:                                   familyVal,
 		GuestNetwork:                             guestNetworkVal,
 		InterIsolationNetworkLink:                interIsolationNetworkLinkVal,
 		InterSwitchLink:                          interSwitchLinkVal,
@@ -16403,6 +16503,7 @@ func NewPortUsagesValue(attributeTypes map[string]attr.Type, attributes map[stri
 		PersistMac:                               persistMacVal,
 		PoeDisabled:                              poeDisabledVal,
 		PoeKeepStateWhenReboot:                   poeKeepStateWhenRebootVal,
+		PoeLegacyPd:                              poeLegacyPdVal,
 		PoePriority:                              poePriorityVal,
 		PortAuth:                                 portAuthVal,
 		PortNetwork:                              portNetworkVal,
@@ -16508,6 +16609,7 @@ type PortUsagesValue struct {
 	DynamicVlanNetworks                      basetypes.ListValue   `tfsdk:"dynamic_vlan_networks"`
 	EnableMacAuth                            basetypes.BoolValue   `tfsdk:"enable_mac_auth"`
 	EnableQos                                basetypes.BoolValue   `tfsdk:"enable_qos"`
+	Family                                   basetypes.StringValue `tfsdk:"family"`
 	GuestNetwork                             basetypes.StringValue `tfsdk:"guest_network"`
 	InterIsolationNetworkLink                basetypes.BoolValue   `tfsdk:"inter_isolation_network_link"`
 	InterSwitchLink                          basetypes.BoolValue   `tfsdk:"inter_switch_link"`
@@ -16524,6 +16626,7 @@ type PortUsagesValue struct {
 	PersistMac                               basetypes.BoolValue   `tfsdk:"persist_mac"`
 	PoeDisabled                              basetypes.BoolValue   `tfsdk:"poe_disabled"`
 	PoeKeepStateWhenReboot                   basetypes.BoolValue   `tfsdk:"poe_keep_state_when_reboot"`
+	PoeLegacyPd                              basetypes.BoolValue   `tfsdk:"poe_legacy_pd"`
 	PoePriority                              basetypes.StringValue `tfsdk:"poe_priority"`
 	PortAuth                                 basetypes.StringValue `tfsdk:"port_auth"`
 	PortNetwork                              basetypes.StringValue `tfsdk:"port_network"`
@@ -16547,7 +16650,7 @@ type PortUsagesValue struct {
 }
 
 func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 49)
+	attrTypes := make(map[string]tftypes.Type, 51)
 
 	var val tftypes.Value
 	var err error
@@ -16568,6 +16671,7 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	}.TerraformType(ctx)
 	attrTypes["enable_mac_auth"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["enable_qos"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["family"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["guest_network"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["inter_isolation_network_link"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["inter_switch_link"] = basetypes.BoolType{}.TerraformType(ctx)
@@ -16586,6 +16690,7 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 	attrTypes["persist_mac"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["poe_disabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["poe_keep_state_when_reboot"] = basetypes.BoolType{}.TerraformType(ctx)
+	attrTypes["poe_legacy_pd"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["poe_priority"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["port_auth"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["port_network"] = basetypes.StringType{}.TerraformType(ctx)
@@ -16614,7 +16719,7 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 49)
+		vals := make(map[string]tftypes.Value, 51)
 
 		val, err = v.AllNetworks.ToTerraformValue(ctx)
 
@@ -16727,6 +16832,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["enable_qos"] = val
+
+		val, err = v.Family.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["family"] = val
 
 		val, err = v.GuestNetwork.ToTerraformValue(ctx)
 
@@ -16855,6 +16968,14 @@ func (v PortUsagesValue) ToTerraformValue(ctx context.Context) (tftypes.Value, e
 		}
 
 		vals["poe_keep_state_when_reboot"] = val
+
+		val, err = v.PoeLegacyPd.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["poe_legacy_pd"] = val
 
 		val, err = v.PoePriority.ToTerraformValue(ctx)
 
@@ -17117,6 +17238,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			},
 			"enable_mac_auth":              basetypes.BoolType{},
 			"enable_qos":                   basetypes.BoolType{},
+			"family":                       basetypes.StringType{},
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
@@ -17135,6 +17257,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"persist_mac":                basetypes.BoolType{},
 			"poe_disabled":               basetypes.BoolType{},
 			"poe_keep_state_when_reboot": basetypes.BoolType{},
+			"poe_legacy_pd":              basetypes.BoolType{},
 			"poe_priority":               basetypes.StringType{},
 			"port_auth":                  basetypes.StringType{},
 			"port_network":               basetypes.StringType{},
@@ -17191,6 +17314,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			},
 			"enable_mac_auth":              basetypes.BoolType{},
 			"enable_qos":                   basetypes.BoolType{},
+			"family":                       basetypes.StringType{},
 			"guest_network":                basetypes.StringType{},
 			"inter_isolation_network_link": basetypes.BoolType{},
 			"inter_switch_link":            basetypes.BoolType{},
@@ -17209,6 +17333,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"persist_mac":                basetypes.BoolType{},
 			"poe_disabled":               basetypes.BoolType{},
 			"poe_keep_state_when_reboot": basetypes.BoolType{},
+			"poe_legacy_pd":              basetypes.BoolType{},
 			"poe_priority":               basetypes.StringType{},
 			"port_auth":                  basetypes.StringType{},
 			"port_network":               basetypes.StringType{},
@@ -17252,6 +17377,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		},
 		"enable_mac_auth":              basetypes.BoolType{},
 		"enable_qos":                   basetypes.BoolType{},
+		"family":                       basetypes.StringType{},
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
@@ -17270,6 +17396,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 		"persist_mac":                basetypes.BoolType{},
 		"poe_disabled":               basetypes.BoolType{},
 		"poe_keep_state_when_reboot": basetypes.BoolType{},
+		"poe_legacy_pd":              basetypes.BoolType{},
 		"poe_priority":               basetypes.StringType{},
 		"port_auth":                  basetypes.StringType{},
 		"port_network":               basetypes.StringType{},
@@ -17320,6 +17447,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"dynamic_vlan_networks":                           dynamicVlanNetworksVal,
 			"enable_mac_auth":                                 v.EnableMacAuth,
 			"enable_qos":                                      v.EnableQos,
+			"family":                                          v.Family,
 			"guest_network":                                   v.GuestNetwork,
 			"inter_isolation_network_link":                    v.InterIsolationNetworkLink,
 			"inter_switch_link":                               v.InterSwitchLink,
@@ -17336,6 +17464,7 @@ func (v PortUsagesValue) ToObjectValue(ctx context.Context) (basetypes.ObjectVal
 			"persist_mac":                                     v.PersistMac,
 			"poe_disabled":                                    v.PoeDisabled,
 			"poe_keep_state_when_reboot":                      v.PoeKeepStateWhenReboot,
+			"poe_legacy_pd":                                   v.PoeLegacyPd,
 			"poe_priority":                                    v.PoePriority,
 			"port_auth":                                       v.PortAuth,
 			"port_network":                                    v.PortNetwork,
@@ -17431,6 +17560,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Family.Equal(other.Family) {
+		return false
+	}
+
 	if !v.GuestNetwork.Equal(other.GuestNetwork) {
 		return false
 	}
@@ -17492,6 +17625,10 @@ func (v PortUsagesValue) Equal(o attr.Value) bool {
 	}
 
 	if !v.PoeKeepStateWhenReboot.Equal(other.PoeKeepStateWhenReboot) {
+		return false
+	}
+
+	if !v.PoeLegacyPd.Equal(other.PoeLegacyPd) {
 		return false
 	}
 
@@ -17600,6 +17737,7 @@ func (v PortUsagesValue) AttributeTypes(ctx context.Context) map[string]attr.Typ
 		},
 		"enable_mac_auth":              basetypes.BoolType{},
 		"enable_qos":                   basetypes.BoolType{},
+		"family":                       basetypes.StringType{},
 		"guest_network":                basetypes.StringType{},
 		"inter_isolation_network_link": basetypes.BoolType{},
 		"inter_switch_link":            basetypes.BoolType{},
@@ -17618,6 +17756,7 @@ func (v PortUsagesValue) AttributeTypes(ctx context.Context) map[string]attr.Typ
 		"persist_mac":                basetypes.BoolType{},
 		"poe_disabled":               basetypes.BoolType{},
 		"poe_keep_state_when_reboot": basetypes.BoolType{},
+		"poe_legacy_pd":              basetypes.BoolType{},
 		"poe_priority":               basetypes.StringType{},
 		"port_auth":                  basetypes.StringType{},
 		"port_network":               basetypes.StringType{},
@@ -19060,6 +19199,24 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 			fmt.Sprintf(`coa_port expected to be basetypes.StringValue, was: %T`, coaPortAttribute))
 	}
 
+	enabledAttribute, ok := attributes["enabled"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enabled is missing from object`)
+
+		return nil, diags
+	}
+
+	enabledVal, ok := enabledAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
+	}
+
 	fastDot1xTimersAttribute, ok := attributes["fast_dot1x_timers"]
 
 	if !ok {
@@ -19146,6 +19303,7 @@ func (t RadiusConfigType) ValueFromObject(ctx context.Context, in basetypes.Obje
 		AuthServersTimeout:      authServersTimeoutVal,
 		CoaEnabled:              coaEnabledVal,
 		CoaPort:                 coaPortVal,
+		Enabled:                 enabledVal,
 		FastDot1xTimers:         fastDot1xTimersVal,
 		Network:                 networkVal,
 		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
@@ -19379,6 +19537,24 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 			fmt.Sprintf(`coa_port expected to be basetypes.StringValue, was: %T`, coaPortAttribute))
 	}
 
+	enabledAttribute, ok := attributes["enabled"]
+
+	if !ok {
+		diags.AddError(
+			"Attribute Missing",
+			`enabled is missing from object`)
+
+		return NewRadiusConfigValueUnknown(), diags
+	}
+
+	enabledVal, ok := enabledAttribute.(basetypes.BoolValue)
+
+	if !ok {
+		diags.AddError(
+			"Attribute Wrong Type",
+			fmt.Sprintf(`enabled expected to be basetypes.BoolValue, was: %T`, enabledAttribute))
+	}
+
 	fastDot1xTimersAttribute, ok := attributes["fast_dot1x_timers"]
 
 	if !ok {
@@ -19465,6 +19641,7 @@ func NewRadiusConfigValue(attributeTypes map[string]attr.Type, attributes map[st
 		AuthServersTimeout:      authServersTimeoutVal,
 		CoaEnabled:              coaEnabledVal,
 		CoaPort:                 coaPortVal,
+		Enabled:                 enabledVal,
 		FastDot1xTimers:         fastDot1xTimersVal,
 		Network:                 networkVal,
 		NoResolveRadiusHostname: noResolveRadiusHostnameVal,
@@ -19550,6 +19727,7 @@ type RadiusConfigValue struct {
 	AuthServersTimeout      basetypes.Int64Value  `tfsdk:"auth_servers_timeout"`
 	CoaEnabled              basetypes.BoolValue   `tfsdk:"coa_enabled"`
 	CoaPort                 basetypes.StringValue `tfsdk:"coa_port"`
+	Enabled                 basetypes.BoolValue   `tfsdk:"enabled"`
 	FastDot1xTimers         basetypes.BoolValue   `tfsdk:"fast_dot1x_timers"`
 	Network                 basetypes.StringValue `tfsdk:"network"`
 	NoResolveRadiusHostname basetypes.BoolValue   `tfsdk:"no_resolve_radius_hostname"`
@@ -19558,7 +19736,7 @@ type RadiusConfigValue struct {
 }
 
 func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) {
-	attrTypes := make(map[string]tftypes.Type, 13)
+	attrTypes := make(map[string]tftypes.Type, 14)
 
 	var val tftypes.Value
 	var err error
@@ -19576,6 +19754,7 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 	attrTypes["auth_servers_timeout"] = basetypes.Int64Type{}.TerraformType(ctx)
 	attrTypes["coa_enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["coa_port"] = basetypes.StringType{}.TerraformType(ctx)
+	attrTypes["enabled"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["fast_dot1x_timers"] = basetypes.BoolType{}.TerraformType(ctx)
 	attrTypes["network"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["no_resolve_radius_hostname"] = basetypes.BoolType{}.TerraformType(ctx)
@@ -19585,7 +19764,7 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 
 	switch v.state {
 	case attr.ValueStateKnown:
-		vals := make(map[string]tftypes.Value, 13)
+		vals := make(map[string]tftypes.Value, 14)
 
 		val, err = v.AcctImmediateUpdate.ToTerraformValue(ctx)
 
@@ -19658,6 +19837,14 @@ func (v RadiusConfigValue) ToTerraformValue(ctx context.Context) (tftypes.Value,
 		}
 
 		vals["coa_port"] = val
+
+		val, err = v.Enabled.ToTerraformValue(ctx)
+
+		if err != nil {
+			return tftypes.NewValue(objectType, tftypes.UnknownValue), err
+		}
+
+		vals["enabled"] = val
 
 		val, err = v.FastDot1xTimers.ToTerraformValue(ctx)
 
@@ -19792,6 +19979,7 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 		"auth_servers_timeout":       basetypes.Int64Type{},
 		"coa_enabled":                basetypes.BoolType{},
 		"coa_port":                   basetypes.StringType{},
+		"enabled":                    basetypes.BoolType{},
 		"fast_dot1x_timers":          basetypes.BoolType{},
 		"network":                    basetypes.StringType{},
 		"no_resolve_radius_hostname": basetypes.BoolType{},
@@ -19818,6 +20006,7 @@ func (v RadiusConfigValue) ToObjectValue(ctx context.Context) (basetypes.ObjectV
 			"auth_servers_timeout":       v.AuthServersTimeout,
 			"coa_enabled":                v.CoaEnabled,
 			"coa_port":                   v.CoaPort,
+			"enabled":                    v.Enabled,
 			"fast_dot1x_timers":          v.FastDot1xTimers,
 			"network":                    v.Network,
 			"no_resolve_radius_hostname": v.NoResolveRadiusHostname,
@@ -19878,6 +20067,10 @@ func (v RadiusConfigValue) Equal(o attr.Value) bool {
 		return false
 	}
 
+	if !v.Enabled.Equal(other.Enabled) {
+		return false
+	}
+
 	if !v.FastDot1xTimers.Equal(other.FastDot1xTimers) {
 		return false
 	}
@@ -19920,6 +20113,7 @@ func (v RadiusConfigValue) AttributeTypes(ctx context.Context) map[string]attr.T
 		"auth_servers_timeout":       basetypes.Int64Type{},
 		"coa_enabled":                basetypes.BoolType{},
 		"coa_port":                   basetypes.StringType{},
+		"enabled":                    basetypes.BoolType{},
 		"fast_dot1x_timers":          basetypes.BoolType{},
 		"network":                    basetypes.StringType{},
 		"no_resolve_radius_hostname": basetypes.BoolType{},

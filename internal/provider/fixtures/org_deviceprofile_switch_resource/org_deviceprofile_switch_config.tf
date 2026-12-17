@@ -165,6 +165,10 @@
     network = "mgmt"
   }
   networks = {
+    "routed" = {
+      vlan_id = ""
+      subnet  = "10.255.30.1/29"
+    }
     "mgmt" = {
       vlan_id           = "10"
       subnet            = "192.168.10.0/24"
@@ -331,6 +335,7 @@
       dynamic_vlan_networks                       = ["user", "guest"]
       enable_mac_auth                             = false
       enable_qos                                  = false
+      family                                      = "junos"
       guest_network                               = "guest"
       inter_isolation_network_link                = false
       inter_switch_link                           = false
@@ -342,6 +347,7 @@
       persist_mac                                 = false
       poe_disabled                                = false
       poe_keep_state_when_reboot                  = false
+      poe_legacy_pd                               = true
       poe_priority                                = "high"
       port_auth                                   = "dot1x"
       port_network                                = "user"
@@ -396,6 +402,7 @@
     auth_servers_timeout  = 5
     coa_enabled           = true
     coa_port              = "3799"
+    enabled               = true
     fast_dot1x_timers     = false
     network               = "mgmt"
     no_resolve_radius_hostname = true

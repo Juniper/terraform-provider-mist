@@ -169,6 +169,16 @@ func WlanVlanIdsAsArrayOfString(diags *diag.Diagnostics, vlanIds *models.WlanVla
 	return list
 }
 
+// SiteMxtunnelApSubnetsAsArrayOfString converts the array-or-string SDK value to a Terraform ListValue.
+// Strings (e.g. the "" returned when no AP subnet is configured) are returned as null, as Mist only
+// applies `ap_subnets` when it is a list.
+func SiteMxtunnelApSubnetsAsArrayOfString(apSubnets models.SiteMxtunnelApSubnets) basetypes.ListValue {
+	if v, ok := apSubnets.AsArrayOfString(); ok && v != nil {
+		return ListOfStringSdkToTerraform(*v)
+	}
+	return types.ListNull(types.StringType)
+}
+
 func BgpAsAsString(bgpAs *models.BgpAs) basetypes.StringValue {
 	return ContainerAsString(bgpAs)
 }

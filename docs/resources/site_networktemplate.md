@@ -376,6 +376,7 @@ Optional:
 - `dynamic_vlan_networks` (List of String) Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Networks or VLANs that RADIUS can return for dynamic VLAN assignment
 - `enable_mac_auth` (Boolean) Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Whether to enable MAC Auth
 - `enable_qos` (Boolean) Only if `mode`!=`dynamic`
+- `family` (String) Only if `mode`!=`dynamic`. Switch platform(s) this port usage is applied to. Junos switches use `junos`, `junos+aoscx` and `all`; AOS-CX switches use `aoscx`, `aos`, `junos+aoscx` and `all`. enum: `aos`, `aoscx`, `all`, `junos`, `junos+aoscx`.
 - `guest_network` (String) Only if `mode`!=`dynamic` and `port_auth`==`dot1x`. Which network to put the device into if the device cannot do dot1x. default is null (i.e. not allowed)
 - `inter_isolation_network_link` (Boolean) Only if `mode`!=`dynamic`. `inter_isolation_network_link` is used together with `isolation` under networks, signaling that this port connects to isolated networks
 - `inter_switch_link` (Boolean) Only if `mode`!=`dynamic`. `inter_switch_link` is used together with `isolation` under networks. NOTE: `inter_switch_link` works only between Juniper devices. This has to be applied to both ports connected together
@@ -392,6 +393,7 @@ Optional:
 - `persist_mac` (Boolean) Only if `mode`==`access` and `port_auth`!=`dot1x`. Whether the port should retain dynamically learned MAC addresses
 - `poe_disabled` (Boolean) Only if `mode`!=`dynamic`. Whether PoE capabilities are disabled for a port
 - `poe_keep_state_when_reboot` (Boolean) Only if `mode`!=`dynamic`. Whether Perpetual PoE is enabled; keeps PoE state across reboots
+- `poe_legacy_pd` (Boolean) Only if `mode`!=`dynamic`. Whether to enable detection of legacy (pre-standard) PoE powered devices on ports using this port usage. Ignored when `poe_disabled`==`true`, when `family`==`junos+aoscx`, or on switch models without legacy PD support
 - `poe_priority` (String) Only if `mode`!=`dynamic`. PoE priority for ports using this port usage. enum: `low`, `high`.
 - `port_auth` (String) Only if `mode`!=`dynamic`. 802.1X authentication mode for this port usage. enum: `dot1x`.
 - `port_network` (String) Only if `mode`!=`dynamic`. Native network/vlan for untagged traffic
@@ -458,6 +460,7 @@ Optional:
 - `auth_servers_timeout` (Number) RADIUS auth session timeout
 - `coa_enabled` (Boolean) Whether RADIUS Change of Authorization (CoA) is enabled
 - `coa_port` (String) UDP port used for RADIUS Change of Authorization (CoA)
+- `enabled` (Boolean) Whether port-access RADIUS is enabled
 - `fast_dot1x_timers` (Boolean) Whether fast 802.1X timers are enabled for RADIUS authentication
 - `network` (String) Use `network`or `source_ip`. Which network the RADIUS server resides, if there's static IP for this network, we'd use it as source-ip
 - `no_resolve_radius_hostname` (Boolean) By default, when a hostname is used for RADIUS, the hostname is resolved into an IP when generating configs, and failures to resolve prevent the config from being pushed. Set to `true` to not resolve the RADIUS hostname
