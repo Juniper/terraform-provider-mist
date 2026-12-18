@@ -20,6 +20,7 @@ func SdkToTerraform(d *models.UserMac, mistOrgId *uuid.UUID) (OrgUsermacModel, d
 	var notes types.String
 	var orgId types.String
 	var radiusGroup types.String
+	var siteIds = types.ListNull(types.StringType)
 	var vlan types.String
 
 	if d.Id != nil {
@@ -43,6 +44,9 @@ func SdkToTerraform(d *models.UserMac, mistOrgId *uuid.UUID) (OrgUsermacModel, d
 	if d.RadiusGroup != nil {
 		radiusGroup = types.StringValue(*d.RadiusGroup)
 	}
+	if len(d.SiteIds) > 0 {
+		siteIds = mistutils.ListOfUuidSdkToTerraform(d.SiteIds)
+	}
 	if d.Vlan != nil {
 		vlan = types.StringValue(*d.Vlan)
 	}
@@ -54,6 +58,7 @@ func SdkToTerraform(d *models.UserMac, mistOrgId *uuid.UUID) (OrgUsermacModel, d
 	state.Notes = notes
 	state.OrgId = orgId
 	state.RadiusGroup = radiusGroup
+	state.SiteIds = siteIds
 	state.Vlan = vlan
 
 	return state, diags
