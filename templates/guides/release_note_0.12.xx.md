@@ -7,6 +7,17 @@ description: |-
 
 # Release Notes for v0.12.xx
 
+## Release Notes for v0.12.2
+**Release Date**: December 2026
+
+### General Changes
+
+#### Fixed
+
+- **`mist_org_usermac` resource**: `site_ids` is now sent to Mist and read back into Terraform state. Previously, the provider ignored site assignments.
+
+- **`mist_device_gateway` resource**: `tunnel_configs.<key>.auto_provision.latlng.lat` now sends the configured latitude to Mist for tunnel point-of-presence selection. Previously, the longitude was sent as both coordinates.
+
 ## Release Notes for v0.12.1
 **Release Date**: December 2026
 
