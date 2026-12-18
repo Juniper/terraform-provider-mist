@@ -76,7 +76,7 @@ func tunnelConfigsAutoProvisionTerraformToSdk(ctx context.Context, diags *diag.D
 				planLatlng := planLatlngInterface.(LatlngValue)
 
 				var latlng models.TunnelConfigAutoProvisionLatLng
-				latlng.Lat = planLatlng.Lng.ValueFloat64()
+				latlng.Lat = planLatlng.Lat.ValueFloat64()
 				latlng.Lng = planLatlng.Lng.ValueFloat64()
 				data.Latlng = models.ToPointer(latlng)
 			}

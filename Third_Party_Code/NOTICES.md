@@ -9416,8 +9416,8 @@ SOFTWARE.
 ## github.com/tmunzer/mistapi-go/mistapi
 
 * Name: github.com/tmunzer/mistapi-go/mistapi
-* Version: v0.4.107
-* License: [MIT](https://github.com/tmunzer/mistapi-go/blob/v0.4.107/LICENSE)
+* Version: v0.4.113
+* License: [MIT](https://github.com/tmunzer/mistapi-go/blob/v0.4.113/LICENSE)
 
 ```
 License: 
