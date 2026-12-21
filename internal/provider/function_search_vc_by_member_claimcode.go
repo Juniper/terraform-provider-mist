@@ -47,15 +47,7 @@ func (f *SearchVcByMemberClaimcodeFunction) Definition(ctx context.Context, _ fu
 			"* `vc_mac`: only if `type`==`switch` of `type`==`gateway`, MAC Address of the Virtual Chassis Primary switch or the Gateway Cluster Master\n\n" +
 			"-> The search function is case-insensitive\n",
 		Parameters: []function.Parameter{
-			function.ObjectParameter{
-				Name:                "inventory",
-				Description:         "`mist_org_inventory` resource",
-				MarkdownDescription: "`mist_org_inventory` resource",
-				AttributeTypes: map[string]attr.Type{
-					"org_id":    types.StringType,
-					"inventory": types.MapType{ElemType: resource_org_inventory.InventoryValue{}.Type(ctx)},
-				},
-			},
+			inventoryFunctionParameter(ctx),
 			function.StringParameter{
 				Name:                "claim_code",
 				Description:         "Device Claim Code",
@@ -69,7 +61,7 @@ func (f *SearchVcByMemberClaimcodeFunction) Definition(ctx context.Context, _ fu
 }
 
 func (f *SearchVcByMemberClaimcodeFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
-	var inventory resource_org_inventory.OrgInventoryModel
+	var inventory inventoryFunctionInput
 	var claimcode string
 
 	resp.Error = function.ConcatFuncErrors(resp.Error, req.Arguments.Get(ctx, &inventory, &claimcode))

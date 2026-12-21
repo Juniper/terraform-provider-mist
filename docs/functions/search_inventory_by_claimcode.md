@@ -21,7 +21,7 @@ Given `mist_org_inventory` resource and a Claim Code string, will return the Dev
 * `unclaim_when_destroyed`: If the device will be unclaimed when removed from the `mist_org_inventory` resource
 * `vc_mac`: only if `type`==`switch` of `type`==`gateway`, MAC Address of the Virtual Chassis Primary switch or the Gateway Cluster Master
 
--> The search function is case-insensitive
+-> The search function is case-insensitive. It searches the inventory returned by the resource; it does not apply additional filtering.
 
 ## Example Usage
 

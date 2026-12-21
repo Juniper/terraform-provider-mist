@@ -7,9 +7,7 @@ import (
 
 	"github.com/Juniper/terraform-provider-mist/internal/resource_org_inventory"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/function"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ function.Function = &SearchInventoryByClaimcodeFunction{}
@@ -41,17 +39,9 @@ func (f *SearchInventoryByClaimcodeFunction) Definition(ctx context.Context, _ f
 			"* `type`: Type of device\n" +
 			"* `unclaim_when_destroyed`: If the device will be unclaimed when removed from the `mist_org_inventory` resource\n" +
 			"* `vc_mac`: only if `type`==`switch` of `type`==`gateway`, MAC Address of the Virtual Chassis Primary switch or the Gateway Cluster Master\n\n" +
-			"-> The search function is case-insensitive\n",
+			"-> The search function is case-insensitive. It searches the inventory returned by the resource; it does not apply additional filtering.\n",
 		Parameters: []function.Parameter{
-			function.ObjectParameter{
-				Name:                "inventory",
-				Description:         "`mist_org_inventory` resource",
-				MarkdownDescription: "`mist_org_inventory` resource",
-				AttributeTypes: map[string]attr.Type{
-					"org_id":    types.StringType,
-					"inventory": types.MapType{ElemType: resource_org_inventory.InventoryValue{}.Type(ctx)},
-				},
-			},
+			inventoryFunctionParameter(ctx),
 			function.StringParameter{
 				Name:                "claim_code",
 				Description:         "Device Claim Code",
@@ -65,7 +55,7 @@ func (f *SearchInventoryByClaimcodeFunction) Definition(ctx context.Context, _ f
 }
 
 func (f *SearchInventoryByClaimcodeFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
-	var inventory resource_org_inventory.OrgInventoryModel
+	var inventory inventoryFunctionInput
 	var claimcode string
 
 	resp.Error = function.ConcatFuncErrors(resp.Error, req.Arguments.Get(ctx, &inventory, &claimcode))

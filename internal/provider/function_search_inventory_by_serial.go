@@ -7,9 +7,7 @@ import (
 
 	"github.com/Juniper/terraform-provider-mist/internal/resource_org_inventory"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/function"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ function.Function = &SearchInventoryBySerialFunction{}
@@ -43,15 +41,7 @@ func (f *SearchInventoryBySerialFunction) Definition(ctx context.Context, _ func
 			"* `vc_mac`: only if `type`==`switch` of `type`==`gateway`, MAC Address of the Virtual Chassis Primary switch or the Gateway Cluster Master\n\n" +
 			"-> The search function is case-insensitive\n",
 		Parameters: []function.Parameter{
-			function.ObjectParameter{
-				Name:                "inventory",
-				Description:         "`mist_org_inventory` resource",
-				MarkdownDescription: "`mist_org_inventory` resource",
-				AttributeTypes: map[string]attr.Type{
-					"org_id":    types.StringType,
-					"inventory": types.MapType{ElemType: resource_org_inventory.InventoryValue{}.Type(ctx)},
-				},
-			},
+			inventoryFunctionParameter(ctx),
 			function.StringParameter{
 				Name:                "serial",
 				Description:         "Device Serial",
@@ -65,7 +55,7 @@ func (f *SearchInventoryBySerialFunction) Definition(ctx context.Context, _ func
 }
 
 func (f *SearchInventoryBySerialFunction) Run(ctx context.Context, req function.RunRequest, resp *function.RunResponse) {
-	var inventory resource_org_inventory.OrgInventoryModel
+	var inventory inventoryFunctionInput
 	var serial string
 
 	resp.Error = function.ConcatFuncErrors(resp.Error, req.Arguments.Get(ctx, &inventory, &serial))
