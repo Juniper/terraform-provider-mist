@@ -14,8 +14,8 @@ import (
 )
 
 func ipConfigSdkToTerraform(ctx context.Context, diags *diag.Diagnostics, d *models.ApIpConfig) IpConfigValue {
-	var dns = mistutils.ListOfStringSdkToTerraformEmpty()
-	var dnsSuffix = mistutils.ListOfStringSdkToTerraformEmpty()
+	var dns = types.ListNull(types.StringType)
+	var dnsSuffix = types.ListNull(types.StringType)
 	var gateway basetypes.StringValue
 	var gateway6 basetypes.StringValue
 	var ip basetypes.StringValue
