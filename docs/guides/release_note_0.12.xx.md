@@ -18,6 +18,10 @@ description: |-
 
 - **`mist_device_gateway` resource**: `tunnel_configs.<key>.auto_provision.latlng.lat` now sends the configured latitude to Mist for tunnel point-of-presence selection. Previously, the longitude was sent as both coordinates.
 
+- **`mist_device_ap` and `mist_org_deviceprofile_ap` resources**: `ip_config.dns` and `ip_config.dns_suffix` are now handled correctly when Mist does not return values for them, avoiding invalid list values during state conversion.
+
+- **Inventory lookup functions**: `search_inventory_by_claimcode`, `search_inventory_by_mac`, `search_inventory_by_serial`, `search_vc_by_member_claimcode`, and `search_vc_by_member_serial` now correctly accept the `mist_org_inventory` resource object. Previously, calls could fail with an argument value conversion error.
+
 ## Release Notes for v0.12.1
 **Release Date**: December 2026
 
